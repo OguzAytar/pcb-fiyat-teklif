@@ -14,7 +14,8 @@ public class QuoteViewModelTests
     {
         var (workspace, _, product, _) = TestWorkspace.Create();
         var store = new InMemoryQuoteStore();
-        var book = new QuoteBook(store, new ImmediatePersistence(), workspace, Clock);
+        var inventory = new InventoryBook(new InMemoryStockStore(), new ImmediatePersistence());
+        var book = new QuoteBook(store, new ImmediatePersistence(), workspace, inventory, Clock);
         book.Load();
         return (book, workspace, store, product);
     }

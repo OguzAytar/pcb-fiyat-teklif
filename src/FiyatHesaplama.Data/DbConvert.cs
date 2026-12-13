@@ -28,7 +28,19 @@ internal static class DbConvert
 
     public static int ReadInt(SqliteDataReader reader, string column) => reader.GetInt32(reader.GetOrdinal(column));
 
+    public static int? ReadNullableInt(SqliteDataReader reader, string column)
+    {
+        var ordinal = reader.GetOrdinal(column);
+        return reader.IsDBNull(ordinal) ? null : reader.GetInt32(ordinal);
+    }
+
     public static Guid ReadGuid(SqliteDataReader reader, string column) => Guid.Parse(ReadString(reader, column));
+
+    public static Guid? ReadNullableGuid(SqliteDataReader reader, string column)
+    {
+        var ordinal = reader.GetOrdinal(column);
+        return reader.IsDBNull(ordinal) ? null : Guid.Parse(reader.GetString(ordinal));
+    }
 
     public static TEnum ReadEnum<TEnum>(SqliteDataReader reader, string column) where TEnum : struct, Enum =>
         Enum.Parse<TEnum>(ReadString(reader, column));

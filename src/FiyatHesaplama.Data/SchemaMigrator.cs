@@ -122,6 +122,30 @@ internal static class SchemaMigrator
         );
         CREATE INDEX ix_quote_lines_quote ON quote_lines(quote_id, sort_order);
         """,
+
+        // 3: Stok (aşama 4). Hareketler yalnızca eklenir; parça silinse de geçmiş kalır (yabancı anahtar yok).
+        """
+        CREATE TABLE stock_movements (
+            id            TEXT PRIMARY KEY,
+            date          TEXT NOT NULL,
+            part_id       TEXT NOT NULL,
+            kind          TEXT NOT NULL,
+            quantity      INTEGER NOT NULL,
+            unit_price    TEXT NULL,
+            source        TEXT NOT NULL,
+            note          TEXT NOT NULL,
+            quote_id      TEXT NULL,
+            reversal_of   TEXT NULL
+        );
+        CREATE INDEX ix_stock_movements_part ON stock_movements(part_id, date);
+
+        ALTER TABLE parts ADD COLUMN critical_level INTEGER NULL;
+        ALTER TABLE parts ADD COLUMN location TEXT NOT NULL DEFAULT '';
+
+        ALTER TABLE settings ADD COLUMN cart_code_header TEXT NULL;
+        ALTER TABLE settings ADD COLUMN cart_quantity_header TEXT NULL;
+        ALTER TABLE settings ADD COLUMN cart_separator TEXT NULL;
+        """,
     ];
 
     public static int LatestVersion => Migrations.Length;

@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Messaging;
 using FiyatHesaplama.ViewModels.Bom;
 using FiyatHesaplama.ViewModels.Comparison;
 using FiyatHesaplama.ViewModels.Import;
+using FiyatHesaplama.ViewModels.Inventory;
 using FiyatHesaplama.ViewModels.Infrastructure;
 using FiyatHesaplama.ViewModels.Parts;
 using FiyatHesaplama.ViewModels.Products;
@@ -22,6 +23,8 @@ public sealed partial class ShellViewModel : ObservableObject, IRecipient<Naviga
         ProductsPageViewModel products,
         ComparisonPageViewModel comparison,
         QuotesPageViewModel quotes,
+        RequirementsPageViewModel requirements,
+        StockPageViewModel stock,
         BomPageViewModel bom,
         PartsPageViewModel parts,
         AssumptionsPageViewModel assumptions,
@@ -30,7 +33,7 @@ public sealed partial class ShellViewModel : ObservableObject, IRecipient<Naviga
         IUiDispatcher dispatcher,
         IMessenger messenger)
     {
-        Pages = [products, comparison, quotes, bom, parts, assumptions, import];
+        Pages = [products, comparison, quotes, requirements, stock, bom, parts, assumptions, import];
         _selectedPage = products;
 
         messenger.RegisterAll(this);

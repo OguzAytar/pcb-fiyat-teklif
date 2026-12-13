@@ -106,3 +106,18 @@ public sealed class FixedClock(DateTimeOffset now) : TimeProvider
 
     public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
 }
+
+/// <summary>Bellekte stok deposu.</summary>
+public sealed class InMemoryStockStore : FiyatHesaplama.Core.Abstractions.IStockStore
+{
+    public List<FiyatHesaplama.Core.Inventory.StockMovement> Saved { get; } = [];
+    public FiyatHesaplama.Core.Inventory.CartExportFormat Format { get; set; } = FiyatHesaplama.Core.Inventory.CartExportFormat.Default;
+
+    public IReadOnlyList<FiyatHesaplama.Core.Inventory.StockMovement> LoadMovements() => [.. Saved];
+
+    public void AddMovements(IReadOnlyList<FiyatHesaplama.Core.Inventory.StockMovement> movements) => Saved.AddRange(movements);
+
+    public FiyatHesaplama.Core.Inventory.CartExportFormat LoadCartFormat() => Format;
+
+    public void SaveCartFormat(FiyatHesaplama.Core.Inventory.CartExportFormat format) => Format = format;
+}

@@ -1,4 +1,5 @@
 using FiyatHesaplama.Core.Abstractions;
+using FiyatHesaplama.Core.Inventory;
 using FiyatHesaplama.Core.Quotes;
 
 namespace FiyatHesaplama.ViewModels.Services;
@@ -23,6 +24,8 @@ public sealed record QuoteChangedEventArgs(QuoteChangeKind Kind, Guid? QuoteId =
 /// <item>Fiyatlar burada saklanmaz: <see cref="Price"/> taslağı güncel Workspace verisiyle, gönderilmişi snapshot'la hesaplar.</item>
 /// <item>Durum geçişleri ve dondurma kuralları Core'daki <see cref="QuoteWorkflow"/>'dadır; burası yalnızca uygular ve kaydeder.</item>
 /// <item>Ürün, BOM, parça veya varsayım değişince taslaklar canlı olduğu için <see cref="Changed"/> yeniden tetiklenir.</item>
+/// <item>Stok etkileri (bölüm 12): "Üretildi" → tüketim hareketleri; üretilmiş teklif iptal edilirse ters kayıt.
+/// "Onaylandı" için kayıt yazılmaz; rezerve, onaylı tekliflerden formülle hesaplanır.</item>
 /// </list>
 /// </summary>
 public sealed class QuoteBook
@@ -30,14 +33,17 @@ public sealed class QuoteBook
     private readonly IQuoteStore _store;
     private readonly IPersistenceScheduler _persistence;
     private readonly Workspace _workspace;
+    private readonly InventoryBook _inventory;
     private readonly TimeProvider _clock;
     private readonly List<Quote> _quotes = [];
 
-    public QuoteBook(IQuoteStore store, IPersistenceScheduler persistence, Workspace workspace, TimeProvider clock)
+    public QuoteBook(IQuoteStore store, IPersistenceScheduler persistence, Workspace workspace, InventoryBook inventory,
+        TimeProvider clock)
     {
         _store = store;
         _persistence = persistence;
         _workspace = workspace;
+        _inventory = inventory;
         _clock = clock;
 
         // Taslaklar canlıdır: ürün verisi değişince fiyatları da değişir.
@@ -102,10 +108,32 @@ public sealed class QuoteBook
         var index = _quotes.FindIndex(q => q.Id == id);
         if (index < 0) throw new InvalidOperationException("Teklif bulunamadı.");
 
+        var previous = _quotes[index];
         var updated = QuoteWorkflow.Transition(
-            _quotes[index], to, _workspace.FindProduct, _workspace.Catalog, _workspace.Assumptions, Now);
+            previous, to, _workspace.FindProduct, _workspace.Catalog, _workspace.Assumptions, Now);
+
+        // Önce stok, sonra teklif: ikisi aynı kayıt kuyruğundan sırayla yazılır.
+        if (to == QuoteStatus.Produced)
+            _inventory.Add(MaterialRequirementService.ProductionConsumption(updated, _workspace.FindProduct, _workspace.Catalog, Now));
+        else if (previous.Status == QuoteStatus.Produced)
+            _inventory.Add(StockLedger.ReverseProduction(_inventory.Movements, id, updated.Number, Now));
+
         Replace(index, updated, source: null);
         return updated;
+    }
+
+    /// <summary>
+    /// "Üretildi" öncesi kontrol: kullanılabilir stoğun yetmediği parçalar (bölüm 12). Boşsa stok yeterli.
+    /// Teklifin kendi rezervasyonu düşülmez (zaten ihtiyacın kendisidir).
+    /// </summary>
+    public IReadOnlyList<RequirementLine> ProductionShortages(Guid id)
+    {
+        if (Find(id) is not { } quote) return [];
+        var demands = Demand.FromQuote(quote, _workspace.FindProduct).ToList();
+        var reservations = MaterialRequirementService.Reservations(_quotes, _workspace.FindProduct, _workspace.Catalog);
+        return MaterialRequirementService
+            .Calculate(demands, _workspace.Catalog, _inventory.OnHand, reservations, _workspace.Assumptions)
+            .Lines.Where(l => l.Net > 0).ToList();
     }
 
     public void Delete(Guid id)

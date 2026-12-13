@@ -6,38 +6,12 @@
              xmlns:vm="clr-namespace:FiyatHesaplama.ViewModels.Quotes;assembly=FiyatHesaplama.ViewModels"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:QuotesPageViewModel}">
     <UserControl.Resources>
-        <!-- Tablo içindeki sayısal kutular daha dar. -->
-        <Style x:Key="GridNumericBox" TargetType="TextBox" BasedOn="{StaticResource NumericBox}">
-            <Setter Property="Padding" Value="4,2" />
-            <Setter Property="MinWidth" Value="0" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Margin" Value="2" />
-        </Style>
-
         <!-- Durum rozeti: DataContext'te Status ve StatusText olmalı. -->
         <Style x:Key="StatusBadge" TargetType="Border">
             <Setter Property="Background" Value="{Binding Status, Converter={StaticResource QuoteStatusToBrush}}" />
             <Setter Property="CornerRadius" Value="8" />
             <Setter Property="Padding" Value="8,1" />
             <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-
-        <!-- Tablodaki para hücreleri: sağa yaslı, dikey ortalı. -->
-        <Style x:Key="MoneyCell" TargetType="TextBlock">
-            <Setter Property="HorizontalAlignment" Value="Right" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Margin" Value="4,0" />
-        </Style>
-
-        <!-- Seçili satır koyu mavi olmasın: hücrelerdeki gri bilgi metinleri okunur kalsın. -->
-        <Style x:Key="SoftSelectionCell" TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
-            <Style.Triggers>
-                <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="#E8F0FB" />
-                    <Setter Property="Foreground" Value="Black" />
-                    <Setter Property="BorderBrush" Value="Transparent" />
-                </Trigger>
-            </Style.Triggers>
         </Style>
 
         <Style x:Key="TotalLabel" TargetType="TextBlock">

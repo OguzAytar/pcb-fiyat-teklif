@@ -18,7 +18,8 @@ public sealed record ParityRow(string Product, string Measure, string Excel, str
 /// Tutarlılık tablosu, içe aktarılan veriyle uygulamanın Excel'le AYNI sonucu verdiğini gösterir; fark varsa onaydan önce görülür.
 /// </summary>
 public sealed partial class ImportPageViewModel(
-    Workspace workspace, IWorkbookImporter importer, IFilePickerService files, IDialogService dialogs)
+    Workspace workspace, InventoryBook inventory, IWorkbookImporter importer, IFilePickerService files,
+    IDialogService dialogs)
     : PageViewModel("Excel'den İçe Aktar")
 {
     /// <summary>Karşılaştırma hassasiyeti: Excel önbellek değerleri tam duyarlıklı olduğu için 6 ondalık.</summary>
@@ -65,11 +66,13 @@ public sealed partial class ImportPageViewModel(
         if (_pending is null) return;
 
         var message = $"Mevcut tüm ürünler ({workspace.Products.Count}), parçalar ({workspace.Parts.Count}) ve varsayımlar " +
-                      "Excel'deki verilerle DEĞİŞTİRİLECEK.";
+                      "Excel'deki verilerle DEĞİŞTİRİLECEK. Aynı adlı ürünler ve aynı anahtarlı parçalar kimliklerini korur; " +
+                      "böylece stok geçmişi ve taslak teklifler bağlı kalır. Stok geçmişi olan parçalar Excel'de olmasa da silinmez.";
         if (!AllMatch) message += Environment.NewLine + Environment.NewLine + "Dikkat: bazı sonuçlar Excel ile tutmuyor.";
         if (!dialogs.Confirm("İçe aktarmayı onayla", message + Environment.NewLine + Environment.NewLine + "Devam edilsin mi?")) return;
 
-        workspace.ReplaceAll(_pending.Data);
+        var current = new WorkspaceData(workspace.Assumptions, workspace.Products, workspace.Parts);
+        workspace.ReplaceAll(WorkspaceMerge.PreserveIdentities(current, _pending.Data, inventory.PartsWithHistory));
         dialogs.ShowInfo("İçe aktarıldı",
             $"{_pending.Data.Products.Count} ürün ve {_pending.Data.Parts.Count} parça içe aktarıldı.");
         Clear();

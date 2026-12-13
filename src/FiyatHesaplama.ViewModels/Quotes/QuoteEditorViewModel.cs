@@ -148,10 +148,15 @@ public sealed partial class QuoteEditorViewModel : ObservableObject, IDisposable
     {
         if (QuoteWorkflow.NextStep(Status) is not { } next) return;
 
-        var message = next == QuoteStatus.Sent
-            ? "Teklif 'Gönderildi' olarak işaretlenecek. Fiyatlar ve varsayımlar bu anki değerleriyle dondurulacak; " +
-              "sonraki ürün/kur değişiklikleri bu teklifi etkilemeyecek. Devam edilsin mi?"
-            : $"Teklif '{QuoteWorkflow.DisplayName(next)}' durumuna geçirilsin mi?";
+        var message = next switch
+        {
+            QuoteStatus.Sent => "Teklif 'Gönderildi' olarak işaretlenecek. Fiyatlar ve varsayımlar bu anki değerleriyle dondurulacak; " +
+              "sonraki ürün/kur değişiklikleri bu teklifi etkilemeyecek. Devam edilsin mi?",
+            QuoteStatus.Approved =>
+                "Teklif 'Onaylandı' olarak işaretlenecek. Malzeme ihtiyacı stoktan rezerve edilecek. Devam edilsin mi?",
+            QuoteStatus.Produced => ProductionMessage(),
+            _ => $"Teklif '{QuoteWorkflow.DisplayName(next)}' durumuna geçirilsin mi?",
+        };
         if (!_dialogs.Confirm("Teklif durumu", message)) return;
 
         ChangeStatus(next);
@@ -160,8 +165,25 @@ public sealed partial class QuoteEditorViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanCancel))]
     private void CancelQuote()
     {
-        if (!_dialogs.Confirm("Teklifi iptal et", $"{Number} iptal edilsin mi? İptal edilen teklif yeniden açılamaz (kopyalanabilir).")) return;
+        var extra = Status == QuoteStatus.Produced
+            ? " Üretim tüketimi ters kayıtla geri alınacak (parçalar stoğa geri döner)."
+            : Status == QuoteStatus.Approved ? " Rezervasyon kalkacak." : "";
+        if (!_dialogs.Confirm("Teklifi iptal et", $"{Number} iptal edilsin mi? İptal edilen teklif yeniden açılamaz (kopyalanabilir).{extra}")) return;
         ChangeStatus(QuoteStatus.Cancelled);
+    }
+
+    /// <summary>"Üretildi" onayı: tüketilecek stok ve eksik parçalar (stok yetmese de devam edilebilir, stok eksiye düşer).</summary>
+    private string ProductionMessage()
+    {
+        var shortages = _book.ProductionShortages(QuoteId);
+        var text = "Teklif 'Üretildi' olarak işaretlenecek. Her parça için ihtiyaç kadar 'Üretim tüketimi' hareketi yazılacak.";
+        if (shortages.Count == 0) return text + "\n\nKullanılabilir stok yeterli. Devam edilsin mi?";
+
+        var list = string.Join("\n", shortages.Take(15).Select(s =>
+            $"• {s.Part.Value} ({s.Part.Package}): ihtiyaç {s.Gross}, kullanılabilir {s.Available}, eksik {s.Net}"));
+        if (shortages.Count > 15) list += $"\n… ve {shortages.Count - 15} parça daha";
+        return $"{text}\n\n⚠ {shortages.Count} parçada kullanılabilir stok yetmiyor:\n{list}\n\n" +
+               "Devam edilirse bu parçaların stoğu eksiye düşer. Devam edilsin mi?";
     }
 
     private void ChangeStatus(QuoteStatus to)

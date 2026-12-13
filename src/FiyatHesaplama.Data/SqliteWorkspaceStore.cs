@@ -154,6 +154,8 @@ public sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspaceSt
                     MatchType = ReadEnum<PartMatchType>(r, "match_type"),
                     MinimumOrderQuantity = ReadInt(r, "moq"),
                     OrderMultiple = ReadInt(r, "order_multiple"),
+                    CriticalLevel = ReadNullableInt(r, "critical_level"),
+                    Location = ReadString(r, "location"),
                     Note = ReadString(r, "note"),
                     PriceBreaks = breaks.GetValueOrDefault(id) ?? [],
                 });
@@ -220,13 +222,15 @@ public sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspaceSt
         Exec(c, tx,
             """
             INSERT OR REPLACE INTO parts (id, value, package, ozdisan_code, manufacturer, description,
-                unit_price, match_type, moq, order_multiple, note)
-            VALUES ($id, $value, $package, $code, $manufacturer, $description, $price, $match, $moq, $multiple, $note)
+                unit_price, match_type, moq, order_multiple, note, critical_level, location)
+            VALUES ($id, $value, $package, $code, $manufacturer, $description, $price, $match, $moq, $multiple, $note,
+                $critical, $location)
             """,
             ("$id", p.Id.ToString()), ("$value", p.Value), ("$package", p.Package), ("$code", p.OzdisanCode),
             ("$manufacturer", p.Manufacturer), ("$description", p.Description),
             ("$price", NullableDecimal(p.UnitPrice)), ("$match", p.MatchType.ToString()),
-            ("$moq", p.MinimumOrderQuantity), ("$multiple", p.OrderMultiple), ("$note", p.Note));
+            ("$moq", p.MinimumOrderQuantity), ("$multiple", p.OrderMultiple), ("$note", p.Note),
+            ("$critical", p.CriticalLevel), ("$location", p.Location));
 
         Exec(c, tx, "DELETE FROM part_price_breaks WHERE part_id = $id", ("$id", p.Id.ToString()));
         foreach (var b in p.PriceBreaks)

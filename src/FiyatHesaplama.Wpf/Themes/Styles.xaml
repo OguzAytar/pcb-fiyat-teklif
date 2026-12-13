@@ -15,6 +15,7 @@
     <SolidColorBrush x:Key="WarningBorder" Color="#E0B000" />
     <SolidColorBrush x:Key="SectionBackground" Color="#E8EEF7" />
     <SolidColorBrush x:Key="MutedForeground" Color="#666666" />
+    <SolidColorBrush x:Key="OkBackground" Color="#D4EDDA" />
 
     <c:MatchTypeToBrushConverter x:Key="MatchTypeToBrush" />
     <c:MatchTypeToTextConverter x:Key="MatchTypeToText" />
@@ -167,4 +168,30 @@
             </StackPanel>
         </Grid>
     </DataTemplate>
+
+    <!-- Tablo içindeki sayısal kutular daha dar. -->
+    <Style x:Key="GridNumericBox" TargetType="TextBox" BasedOn="{StaticResource NumericBox}">
+        <Setter Property="Padding" Value="4,2" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Margin" Value="2" />
+    </Style>
+
+    <!-- Tablodaki para hücreleri: sağa yaslı, dikey ortalı. -->
+    <Style x:Key="MoneyCell" TargetType="TextBlock">
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Margin" Value="4,0" />
+    </Style>
+
+    <!-- Seçili satır koyu mavi olmasın: hücrelerdeki gri bilgi metinleri okunur kalsın. -->
+    <Style x:Key="SoftSelectionCell" TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+        <Style.Triggers>
+            <Trigger Property="IsSelected" Value="True">
+                <Setter Property="Background" Value="#E8F0FB" />
+                <Setter Property="Foreground" Value="Black" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
 </ResourceDictionary>

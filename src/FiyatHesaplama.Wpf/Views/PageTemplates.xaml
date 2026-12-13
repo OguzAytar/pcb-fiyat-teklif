@@ -7,6 +7,7 @@
                     xmlns:parts="clr-namespace:FiyatHesaplama.ViewModels.Parts;assembly=FiyatHesaplama.ViewModels"
                     xmlns:settings="clr-namespace:FiyatHesaplama.ViewModels.Settings;assembly=FiyatHesaplama.ViewModels"
                     xmlns:quotes="clr-namespace:FiyatHesaplama.ViewModels.Quotes;assembly=FiyatHesaplama.ViewModels"
+                    xmlns:inventory="clr-namespace:FiyatHesaplama.ViewModels.Inventory;assembly=FiyatHesaplama.ViewModels"
                     xmlns:import="clr-namespace:FiyatHesaplama.ViewModels.Import;assembly=FiyatHesaplama.ViewModels">
 
     <!--
@@ -21,6 +22,12 @@
     </DataTemplate>
     <DataTemplate DataType="{x:Type quotes:QuotesPageViewModel}">
         <v:QuotesView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type inventory:RequirementsPageViewModel}">
+        <v:RequirementsView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type inventory:StockPageViewModel}">
+        <v:StockView />
     </DataTemplate>
     <DataTemplate DataType="{x:Type bom:BomPageViewModel}">
         <v:BomView />

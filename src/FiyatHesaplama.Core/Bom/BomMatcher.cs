@@ -65,6 +65,9 @@ public sealed class PartCatalog
     public IReadOnlyList<string> DuplicateKeys => _duplicates;
 
     public Part? Find(string key) => _byKey.GetValueOrDefault(key);
+
+    /// <summary>Eşleştirmede kullanılan kayıtlar (anahtar tekrarında ilki).</summary>
+    public IEnumerable<Part> Parts => _byKey.Values;
 }
 
 /// <summary>BOM ↔ parça veritabanı eşleştirmesi ve BOM özetleri (prompt.md bölüm 7).</summary>

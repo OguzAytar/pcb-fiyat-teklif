@@ -12,6 +12,7 @@ using FiyatHesaplama.ViewModels;
 using FiyatHesaplama.ViewModels.Bom;
 using FiyatHesaplama.ViewModels.Comparison;
 using FiyatHesaplama.ViewModels.Import;
+using FiyatHesaplama.ViewModels.Inventory;
 using FiyatHesaplama.ViewModels.Infrastructure;
 using FiyatHesaplama.ViewModels.Parts;
 using FiyatHesaplama.ViewModels.Products;
@@ -57,7 +58,8 @@ public partial class App : Application
         {
             _services = ConfigureServices().BuildServiceProvider();
             _services.GetRequiredService<Workspace>().Load();
-            _services.GetRequiredService<QuoteBook>().Load();   // teklifler ürünlere bakar: Workspace'ten sonra
+            _services.GetRequiredService<InventoryBook>().Load();
+            _services.GetRequiredService<QuoteBook>().Load();   // teklifler ürünlere ve stoğa bakar: en son
 
             var window = new MainWindow { DataContext = _services.GetRequiredService<ShellViewModel>() };
             MainWindow = window;
@@ -91,13 +93,18 @@ public partial class App : Application
         });
         services.AddSingleton<IWorkspaceStore, SqliteWorkspaceStore>();
         services.AddSingleton<IQuoteStore, SqliteQuoteStore>();
+        services.AddSingleton<IStockStore, SqliteStockStore>();
+        services.AddSingleton<IStockCountReader, ClosedXmlStockCountReader>();
+        services.AddSingleton<IRequirementExporter, ClosedXmlRequirementExporter>();
         services.AddSingleton<IWorkbookImporter, ClosedXmlWorkbookImporter>();
 
         // Uygulama durumu
         services.AddSingleton(_ => new DebouncedPersistence());
         services.AddSingleton<IPersistenceScheduler>(sp => sp.GetRequiredService<DebouncedPersistence>());
         services.AddSingleton<Workspace>();
+        services.AddSingleton<InventoryBook>();
         services.AddSingleton<QuoteBook>();
+        services.AddSingleton<MaterialPlanner>();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ProductSelection>();
         services.AddSingleton<IMessenger>(WeakReferenceMessenger.Default);
@@ -111,6 +118,8 @@ public partial class App : Application
         services.AddSingleton<ProductsPageViewModel>();
         services.AddSingleton<ComparisonPageViewModel>();
         services.AddSingleton<QuotesPageViewModel>();
+        services.AddSingleton<RequirementsPageViewModel>();
+        services.AddSingleton<StockPageViewModel>();
         services.AddSingleton<BomPageViewModel>();
         services.AddSingleton<PartsPageViewModel>();
         services.AddSingleton<AssumptionsPageViewModel>();

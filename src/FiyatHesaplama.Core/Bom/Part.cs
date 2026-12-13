@@ -53,6 +53,12 @@ public sealed record Part
     /// <summary>Opsiyonel fiyat kademeleri (bölüm 17).</summary>
     public IReadOnlyList<PriceBreak> PriceBreaks { get; init; } = [];
 
+    /// <summary>Kritik stok seviyesi (bölüm 12): kullanılabilir bunun altındaysa listede işaretlenir. Boş = takip yok.</summary>
+    public int? CriticalLevel { get; init; }
+
+    /// <summary>Raf / konum (bilgi).</summary>
+    public string Location { get; init; } = "";
+
     public string Note { get; init; } = "";
 
     /// <summary>Kademe veya birim fiyat tanımlı mı? (Fiyatsız kayıt eşleşse bile satır "Yok" olur.)</summary>

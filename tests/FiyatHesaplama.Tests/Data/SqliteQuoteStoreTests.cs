@@ -91,3 +91,58 @@ public sealed class SqliteQuoteStoreTests : IDisposable
         Assert.Empty(_store.LoadQuotes());
     }
 }
+
+/// <summary>Stok deposu: hareket gidiş-dönüşü, parça stok alanları ve sepet biçimi.</summary>
+public sealed class SqliteStockStoreTests : IDisposable
+{
+    private readonly string _path = Path.Combine(Path.GetTempPath(), $"fiyat-stock-test-{Guid.NewGuid():N}.db");
+    private readonly SqliteDatabase _db;
+
+    public SqliteStockStoreTests()
+    {
+        _db = new SqliteDatabase(_path);
+        _db.Migrate();
+    }
+
+    public void Dispose()
+    {
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        File.Delete(_path);
+    }
+
+    [Fact]
+    public void Hareketler_GidisDonus()
+    {
+        var store = new SqliteStockStore(_db);
+        var partId = Guid.NewGuid();
+        var quoteId = Guid.NewGuid();
+        var receipt = new FiyatHesaplama.Core.Inventory.StockMovement(Guid.NewGuid(), new DateTime(2026, 12, 13, 10, 0, 0),
+            partId, FiyatHesaplama.Core.Inventory.StockMovementKind.Receipt, 100, 0.123456m, "SIP-1", "not");
+        var reversal = receipt with
+        {
+            Id = Guid.NewGuid(), Kind = FiyatHesaplama.Core.Inventory.StockMovementKind.Reversal, Quantity = -3,
+            UnitPrice = null, QuoteId = quoteId, ReversalOf = receipt.Id,
+        };
+        store.AddMovements([receipt, reversal]);
+
+        Assert.Equal([receipt, reversal], new SqliteStockStore(_db).LoadMovements());
+    }
+
+    [Fact]
+    public void SepetBicimi_VeParcaStokAlanlari()
+    {
+        var stock = new SqliteStockStore(_db);
+        Assert.Equal(FiyatHesaplama.Core.Inventory.CartExportFormat.Default, stock.LoadCartFormat());
+        var format = new FiyatHesaplama.Core.Inventory.CartExportFormat("Kod", "Miktar", ",");
+        stock.SaveCartFormat(format);
+        Assert.Equal(format, stock.LoadCartFormat());
+
+        var workspace = new SqliteWorkspaceStore(_db);
+        Assert.Equal(Assumptions.Default, workspace.Load().Assumptions);   // ayar satırı varsayılanlarla oluşturuldu
+        var part = new FiyatHesaplama.Core.Bom.Part { Value = "X", CriticalLevel = 7, Location = "Raf 2" };
+        workspace.SavePart(part);
+        var loaded = Assert.Single(workspace.Load().Parts);
+        Assert.Equal(7, loaded.CriticalLevel);
+        Assert.Equal("Raf 2", loaded.Location);
+    }
+}

@@ -19,6 +19,9 @@ public interface IFilePickerService
     /// <param name="filter">Ör. "Excel dosyaları|*.xlsx;*.xlsm".</param>
     /// <returns>Seçilen dosyanın yolu; iptal edilirse null.</returns>
     string? OpenFile(string title, string filter);
+
+    /// <summary>Kaydetme yeri seçtirir; vazgeçilirse null. Var olan dosyanın üzerine yazma onayı diyalogdadır.</summary>
+    string? SaveFile(string title, string filter, string defaultFileName);
 }
 
 /// <summary>Arka plan iş parçacığından arayüz iş parçacığına geçiş (ör. kayıt hatası bildirimi).</summary>

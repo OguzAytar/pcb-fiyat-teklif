@@ -1,0 +1,197 @@
+<UserControl x:Class="FiyatHesaplama.Wpf.Views.RequirementsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:FiyatHesaplama.ViewModels.Inventory;assembly=FiyatHesaplama.ViewModels"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:RequirementsPageViewModel}">
+    <UserControl.Resources>
+        <!-- Stoktan karşılanan satır yeşil zemin (bölüm 14). -->
+        <Style x:Key="RequirementRowStyle" TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding CoveredByStock}" Value="True">
+                    <Setter Property="Background" Value="{StaticResource OkBackground}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="AvailableCell" TargetType="TextBlock" BasedOn="{StaticResource MoneyCell}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsNegativeAvailable}" Value="True">
+                    <Setter Property="Foreground" Value="{StaticResource ErrorBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="TotalLabel" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,3,16,3" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="12">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="270" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Sol: kaynak seçimi -->
+        <DockPanel Margin="0,0,12,0">
+            <TextBlock DockPanel.Dock="Top" Text="Kaynak" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+            <RadioButton DockPanel.Dock="Top" Content="Tek ürün × adet" IsChecked="{Binding IsProductMode}" GroupName="Source" />
+            <StackPanel DockPanel.Dock="Top" Margin="24,4,0,10" IsEnabled="{Binding IsProductMode}">
+                <ComboBox ItemsSource="{Binding ProductOptions}" SelectedItem="{Binding SelectedProduct}" />
+                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                    <TextBlock Text="Kart adedi" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBox DataContext="{Binding Boards}" Style="{StaticResource GridNumericBox}" Width="80" />
+                </StackPanel>
+            </StackPanel>
+
+            <RadioButton DockPanel.Dock="Top" Content="Teklifler" IsChecked="{Binding IsQuoteMode}" GroupName="Source" />
+            <Button DockPanel.Dock="Top" Content="Onaylanmış tüm teklifler" Command="{Binding SelectApprovedQuotesCommand}"
+                    Margin="24,6,0,6" HorizontalAlignment="Left" Padding="10,3" />
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="24,0,0,6"
+                       Text="Seçilen onaylı tekliflerin kendi rezervasyonu stoktan düşülmez (çift sayılmaz)." />
+            <ListBox ItemsSource="{Binding QuoteChoices}" Margin="24,0,0,0">
+                <ListBox.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:QuoteChoice}">
+                        <CheckBox IsChecked="{Binding IsSelected}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Title}" />
+                                <TextBlock Text="{Binding StatusText}" Style="{StaticResource Hint}" />
+                            </StackPanel>
+                        </CheckBox>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+
+        <!-- Sağ: sonuç -->
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+            <StackPanel Margin="0,0,12,0">
+                <TextBlock Style="{StaticResource PageTitle}">
+                    <Run Text="Malzeme ihtiyacı: " /><Run Text="{Binding SourceDescription, Mode=OneWay}" />
+                </TextBlock>
+                <TextBlock Text="{Binding SummaryText}" Style="{StaticResource Hint}" Margin="0,0,0,8" />
+                <Border Style="{StaticResource WarningBanner}" DataContext="{Binding Warning}">
+                    <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                </Border>
+
+                <DataGrid ItemsSource="{Binding Lines}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+                          GridLinesVisibility="Horizontal" MaxHeight="480" CellStyle="{StaticResource SoftSelectionCell}"
+                          RowStyle="{StaticResource RequirementRowStyle}"
+                          Visibility="{Binding HasLines, Converter={StaticResource BoolToVisibility}}">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Özdisan kodu" Binding="{Binding OzdisanCode}" Width="140" />
+                        <DataGridTextColumn Header="Value" Binding="{Binding Value}" Width="130" />
+                        <DataGridTextColumn Header="Kılıf" Binding="{Binding Package}" Width="110" />
+                        <DataGridTextColumn Header="Brüt" Binding="{Binding Gross}" Width="50" ElementStyle="{StaticResource MoneyCell}" />
+                        <DataGridTextColumn Header="Stok" Binding="{Binding Stock}" Width="50" ElementStyle="{StaticResource MoneyCell}" />
+                        <DataGridTextColumn Header="Rezerve" Binding="{Binding Reserved}" Width="70" ElementStyle="{StaticResource MoneyCell}" />
+                        <DataGridTextColumn Header="Kullan." Binding="{Binding Available}" Width="66" ElementStyle="{StaticResource AvailableCell}" />
+                        <DataGridTextColumn Header="Net" Binding="{Binding Net}" Width="50" ElementStyle="{StaticResource MoneyCell}" FontWeight="SemiBold" />
+                        <DataGridTextColumn Header="MOQ" Binding="{Binding Moq}" Width="56" ElementStyle="{StaticResource MoneyCell}" />
+                        <DataGridTextColumn Header="Kat" Binding="{Binding Multiple}" Width="46" ElementStyle="{StaticResource MoneyCell}" />
+                        <DataGridTemplateColumn Header="Alınacak" Width="74">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate DataType="{x:Type vm:RequirementRow}">
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="4,0">
+                                        <TextBlock Text="ⓘ " Foreground="{StaticResource InputForeground}"
+                                                   ToolTip="MOQ / paket nedeniyle ihtiyaçtan fazla alınıyor; fazlası stoğa girer."
+                                                   Visibility="{Binding HasExcess, Converter={StaticResource BoolToVisibility}}" />
+                                        <TextBlock Text="{Binding ToBuy}" FontWeight="Bold" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="Fazla" Binding="{Binding Excess}" Width="50" ElementStyle="{StaticResource MoneyCell}" />
+                        <DataGridTextColumn Header="Birim fiyat" Binding="{Binding UnitPrice}" Width="76" ElementStyle="{StaticResource MoneyCell}" />
+                        <DataGridTextColumn Header="Tutar" Binding="{Binding Amount}" Width="80" ElementStyle="{StaticResource MoneyCell}" />
+                        <DataGridTextColumn Header="Kullanıldığı ürünler" Binding="{Binding UsedIn}" Width="200" />
+                    </DataGrid.Columns>
+                </DataGrid>
+
+                <WrapPanel Margin="0,10,0,0">
+                    <!-- Toplamlar -->
+                    <Grid Width="360" Margin="0,0,32,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="130" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Satın alma (KDV hariç)" Style="{StaticResource TotalLabel}" />
+                        <Border Grid.Column="1" Style="{StaticResource CalculatedValue}" Margin="0,2">
+                            <TextBlock Text="{Binding TotalExclVatText}" TextAlignment="Right" />
+                        </Border>
+                        <TextBlock Grid.Row="1" Text="Satın alma (KDV dahil)" Style="{StaticResource TotalLabel}" FontWeight="SemiBold" />
+                        <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource CalculatedValue}" Margin="0,2">
+                            <TextBlock Text="{Binding TotalInclVatText}" TextAlignment="Right" FontWeight="Bold" />
+                        </Border>
+                        <TextBlock Grid.Row="2" Text="Kargo (bilgi, eşik altıysa)" Style="{StaticResource TotalLabel}" />
+                        <Border Grid.Row="2" Grid.Column="1" Style="{StaticResource CalculatedValue}" Margin="0,2">
+                            <TextBlock Text="{Binding ShippingText}" TextAlignment="Right" />
+                        </Border>
+                        <TextBlock Grid.Row="3" Text="MOQ/paket fazlası tutarı" Style="{StaticResource TotalLabel}" />
+                        <Border Grid.Row="3" Grid.Column="1" Style="{StaticResource CalculatedValue}" Margin="0,2">
+                            <TextBlock Text="{Binding ExcessAmountText}" TextAlignment="Right" />
+                        </Border>
+                    </Grid>
+
+                    <!-- Eylemler -->
+                    <StackPanel Width="420">
+                        <WrapPanel>
+                            <Button Content="Özdisan sepeti (CSV)" Command="{Binding ExportCartCsvCommand}" Style="{StaticResource ToolbarButton}" Margin="0,0,6,6" />
+                            <Button Content="Özdisan sepeti (Excel)" Command="{Binding ExportCartExcelCommand}" Style="{StaticResource ToolbarButton}" Margin="0,0,6,6" />
+                            <Button Content="Listeyi Excel'e aktar" Command="{Binding ExportListCommand}" Style="{StaticResource ToolbarButton}" Margin="0,0,6,6" />
+                        </WrapPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                            <TextBlock Text="Sipariş no" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBox Text="{Binding OrderNumber, UpdateSourceTrigger=PropertyChanged}" Width="150" />
+                            <Button Content="Satın alındı olarak işaretle" Command="{Binding MarkPurchasedCommand}" Style="{StaticResource ToolbarButton}" Margin="8,0,0,0" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
+                                   Text="Alınacak adetler için 'Giriş' hareketi yazar (alış fiyatı = birim fiyat). Fazlalar da stoğa girer." />
+
+                        <Expander Header="Sepet çıktısı ayarları" Margin="0,10,0,0">
+                            <Grid Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="140" />
+                                    <ColumnDefinition Width="160" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="Kod sütunu" VerticalAlignment="Center" />
+                                <TextBox Grid.Column="1" Margin="0,2" Text="{Binding CartCodeHeader, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBlock Grid.Row="1" Text="Adet sütunu" VerticalAlignment="Center" />
+                                <TextBox Grid.Row="1" Grid.Column="1" Margin="0,2" Text="{Binding CartQuantityHeader, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBlock Grid.Row="2" Text="CSV ayracı" VerticalAlignment="Center" />
+                                <TextBox Grid.Row="2" Grid.Column="1" Margin="0,2" Text="{Binding CartSeparator, UpdateSourceTrigger=PropertyChanged}" MaxLength="3" />
+                            </Grid>
+                        </Expander>
+                    </StackPanel>
+                </WrapPanel>
+
+                <!-- Eşleşmeyen BOM satırları -->
+                <StackPanel Visibility="{Binding HasUnmatched, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="Parça kaydı yok, ihtiyaç hesaplanamadı" Style="{StaticResource SectionTitle}" Foreground="{StaticResource ErrorBrush}" />
+                    <DataGrid ItemsSource="{Binding Unmatched}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+                              GridLinesVisibility="Horizontal" MaxHeight="260" HorizontalAlignment="Left" CellStyle="{StaticResource SoftSelectionCell}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Ürün" Binding="{Binding ProductName}" Width="160" />
+                            <DataGridTextColumn Header="Ref" Binding="{Binding Ref}" Width="120" />
+                            <DataGridTextColumn Header="Value" Binding="{Binding Value}" Width="150" />
+                            <DataGridTextColumn Header="Ayak izi" Binding="{Binding Footprint}" Width="200" />
+                            <DataGridTextColumn Header="Adet" Binding="{Binding Quantity}" Width="60" ElementStyle="{StaticResource MoneyCell}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>
