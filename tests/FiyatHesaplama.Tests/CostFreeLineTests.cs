@@ -133,7 +133,7 @@ public sealed class CostFreeLineTests : IDisposable
         var saved = workspace.FindProduct(product.Id)!;
         Assert.Equal([false, true, true], saved.Bom.Select(l => l.IsCostFree));
         Assert.Equal(0, workspace.Price(saved).Bom.Summary.UnpricedCount);
-        Assert.Empty(workspace.Parts.Where(p => p.Value is "TP_12V" or "M3"));   // kayıt açılmadı
+        Assert.DoesNotContain(workspace.Parts, p => p.Value is "TP_12V" or "M3");   // kayıt açılmadı
     }
 
     [Theory]

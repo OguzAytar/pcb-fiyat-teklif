@@ -240,6 +240,12 @@ internal static class SchemaMigrator
         """
         ALTER TABLE bom_lines ADD COLUMN is_cost_free INTEGER NOT NULL DEFAULT 0;
         """,
+
+        // 11: Eş değerler ("ARTI; OK; MENU") ve değerden bağımsız eşleşme (aynı fiziksel parça, farklı BOM adları).
+        """
+        ALTER TABLE parts ADD COLUMN value_aliases TEXT NOT NULL DEFAULT '';
+        ALTER TABLE parts ADD COLUMN match_any_value INTEGER NOT NULL DEFAULT 0;
+        """,
     ];
 
     public static int LatestVersion => Migrations.Length;

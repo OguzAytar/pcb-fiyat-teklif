@@ -1,4 +1,5 @@
 using FiyatHesaplama.Core.Abstractions;
+using FiyatHesaplama.Core.Bom;
 using FiyatHesaplama.Core.Inventory;
 using FiyatHesaplama.Core.Quotes;
 
@@ -125,6 +126,27 @@ public sealed class QuoteBook
         if (lines.SequenceEqual(quote.Lines, ReferenceEqualityComparer.Instance)) return false;
         Replace(index, quote with { Lines = lines }, source: null);
         return true;
+    }
+
+    /// <summary>
+    /// Parça birleştirme: teklif satırlarındaki alternatif onaylarında kaynak parçalar hedefe çevrilir. Tüm durumlarda
+    /// (gönderilmiş/üretilmiş dahil) yapılır: müşteri fiyatı ve donmuş değerler parça kimliği tutmaz, yalnızca
+    /// rezervasyon ve stok düşümü hangi kaydın kullanılacağını bilmelidir.
+    /// </summary>
+    public void RemapParts(IReadOnlySet<Guid> sources, Guid target)
+    {
+        for (var index = 0; index < _quotes.Count; index++)
+        {
+            var quote = _quotes[index];
+            var changed = false;
+            var lines = quote.Lines.Select(l =>
+            {
+                if (PartMerge.RemapSubstitutions(l.Substitutions, sources, target) is not { } map) return l;
+                changed = true;
+                return l with { Substitutions = map.Count == 0 ? QuoteLine.NoSubstitutions : map };
+            }).ToList();
+            if (changed) Replace(index, quote with { Lines = lines }, source: null);
+        }
     }
 
     /// <exception cref="InvalidOperationException">Geçiş izinli değilse veya satırlar hesaplanamıyorsa.</exception>

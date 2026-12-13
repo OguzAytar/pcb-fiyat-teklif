@@ -46,6 +46,18 @@ public sealed class InventoryBook(IStockStore store, IPersistenceScheduler persi
         Recalculate();
     }
 
+    /// <summary>Parça birleştirme: kaynakların hareketleri (ve stoğu) hedef parçaya taşınır.</summary>
+    public void ReassignParts(IReadOnlySet<Guid> sources, Guid target)
+    {
+        if (!_movements.Any(m => sources.Contains(m.PartId))) return;
+        for (var i = 0; i < _movements.Count; i++)
+            if (sources.Contains(_movements[i].PartId)) _movements[i] = _movements[i] with { PartId = target };
+        persistence.Flush();   // bekleyen hareket eklemeleri önce yazılsın; sonra hepsi taşınır
+        var from = sources.ToList();
+        persistence.Schedule($"stock-merge:{target}", () => store.ReassignMovements(from, target));
+        Recalculate();
+    }
+
     public CartExportFormat CartFormat
     {
         get => _cartFormat;

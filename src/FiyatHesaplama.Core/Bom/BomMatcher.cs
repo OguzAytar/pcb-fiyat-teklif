@@ -82,6 +82,8 @@ public sealed class PartCatalog
     private readonly Dictionary<Guid, int> _groupOf = [];             // parça → alternatif grubu (bağlı bileşen)
     private readonly Dictionary<int, List<Part>> _groups = [];
     private readonly List<string> _duplicates = [];
+    private readonly Dictionary<string, Part> _byAlias = new(StringComparer.OrdinalIgnoreCase);      // "ARTI|SW_PUSH" → kayıt
+    private readonly Dictionary<string, Part> _anyValueByPackage = new(StringComparer.OrdinalIgnoreCase); // "SW_PUSH" → kayıt
 
     public PartCatalog(IEnumerable<Part> parts)
     {
@@ -98,6 +100,20 @@ public sealed class PartCatalog
             var primaries = group.Where(p => p.IsPrimary).ToList();
             _primaryByKey[key] = primaries.FirstOrDefault() ?? group[0];
             if (primaries.Count > 1) _duplicates.Add(key);
+        }
+
+        // Eş değerler ve değerden bağımsız eşleşme yalnızca kendi anahtarının ana kaydında geçerlidir (marka alternatifleri
+        // ana kayda bağlanır). Tam anahtar her zaman önceliklidir; çakışan eş değer ya da kılıf kaydı uyarılır.
+        foreach (var primary in _primaryByKey.Values)
+        {
+            foreach (var alias in primary.ValueAliases)
+            {
+                var aliasKey = PartKey.Create(alias, primary.Package);
+                if (_primaryByKey.ContainsKey(aliasKey)) continue;
+                if (!_byAlias.TryAdd(aliasKey, primary) && _byAlias[aliasKey].Id != primary.Id) _duplicates.Add(aliasKey);
+            }
+            if (primary.MatchAnyValue && primary.Package.Length > 0 && !_anyValueByPackage.TryAdd(primary.Package, primary))
+                _duplicates.Add($"(her değer)|{primary.Package}");
         }
 
         foreach (var part in _byId.Values)
@@ -141,8 +157,20 @@ public sealed class PartCatalog
     /// <summary>Aynı anahtarla birden çok "ana" kayıt; ilki kullanılır, arayüzde uyarı gösterilmeli.</summary>
     public IReadOnlyList<string> DuplicateKeys => _duplicates;
 
-    /// <summary>Anahtarın ana kaydı.</summary>
-    public Part? Find(string key) => _primaryByKey.GetValueOrDefault(key);
+    /// <summary>
+    /// Anahtarın ana kaydı. Sıra: tam anahtar ("10K|R_0805"), eş değer ("ARTI" → buton kaydı), değerden bağımsız kayıt
+    /// (aynı kılıf). Son ikisi yalnızca kullanıcı tanımladıysa devreye girer; varsayılan davranış Excel ile aynıdır.
+    /// </summary>
+    public Part? Find(string key)
+    {
+        if (_primaryByKey.TryGetValue(key, out var exact)) return exact;
+        if (_byAlias.TryGetValue(key, out var alias)) return alias;
+        var bar = key.LastIndexOf('|');
+        return bar >= 0 && _anyValueByPackage.Count > 0 ? _anyValueByPackage.GetValueOrDefault(key[(bar + 1)..]) : null;
+    }
+
+    /// <summary>Yalnızca tam anahtarın ana kaydı (eş değer ve kılıf eşleşmesi olmadan).</summary>
+    public Part? FindExact(string key) => _primaryByKey.GetValueOrDefault(key);
 
     public Part? FindById(Guid id) => _byId.GetValueOrDefault(id);
 

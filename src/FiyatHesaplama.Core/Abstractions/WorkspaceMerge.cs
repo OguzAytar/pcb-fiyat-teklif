@@ -17,16 +17,29 @@ public static class WorkspaceMerge
         WorkspaceData existing, WorkspaceData imported, ISet<Guid> partsWithHistory, DateOnly today)
     {
         // Parça: aynı anahtarın ANA kaydı (büyük/küçük harf duyarsız, katalogla aynı kural). Excel'de olmayan alanlar
-        // (kritik seviye, raf, üretici parça no, tolerans, güç, tedarikçi kodları ve fiyatları, alternatif bağları) mevcut kayıttan korunur.
+        // (kritik seviye, raf, üretici parça no, tolerans, güç, tedarikçi kodları ve fiyatları, alternatif bağları, eş değerler) mevcut kayıttan korunur.
         var existingCatalog = new PartCatalog(existing.Parts);
-        var parts = imported.Parts
-            .Select(p => existingCatalog.Find(p.Key) is { } old
+
+        // Birleştirilmiş kayıtlar: Excel'de hâlâ ayrı satır olan "ARTI|SW_PUSH" mevcut buton kaydına eş değer olarak
+        // bağlanıyorsa yeni kayıt açılmaz (yoksa birleştirme her içe aktarmada bozulurdu); o kayıt korunur.
+        var absorbedBy = new HashSet<Guid>();
+        var importedParts = imported.Parts.Where(p =>
+        {
+            if (existingCatalog.FindExact(p.Key) is not null || existingCatalog.Find(p.Key) is not { } owner
+                || !owner.ValueAliases.Contains(p.Value.Trim(), StringComparer.OrdinalIgnoreCase)) return true;   // yalnızca eş değer emilir
+            absorbedBy.Add(owner.Id);
+            return false;
+        }).ToList();
+
+        var parts = importedParts
+            .Select(p => existingCatalog.FindExact(p.Key) is { } old
                 ? PriceAge.Stamp(p with
                 {
                     Id = old.Id, CriticalLevel = old.CriticalLevel, Location = old.Location,
                     ManufacturerPartNumber = old.ManufacturerPartNumber, Tolerance = old.Tolerance, Rating = old.Rating,
                     SupplierCodes = old.SupplierCodes, SupplierPrices = old.SupplierPrices, CostSupplier = old.CostSupplier,
                     LinkedAlternativeIds = old.LinkedAlternativeIds,
+                    ValueAliases = old.ValueAliases, MatchAnyValue = old.MatchAnyValue,
                 }, old, today)
                 : PriceAge.Stamp(p, null, today))
             .ToList();
@@ -36,7 +49,7 @@ public static class WorkspaceMerge
         var linked = existing.Parts.SelectMany(p => p.LinkedAlternativeIds).ToHashSet();
         var chosen = existing.Products.SelectMany(p => p.Bom).Select(l => l.SubstitutePartId).OfType<Guid>().ToHashSet();
         var keptIds = parts.Select(p => p.Id).ToHashSet();
-        parts.AddRange(existing.Parts.Where(p => !keptIds.Contains(p.Id) && (partsWithHistory.Contains(p.Id)
+        parts.AddRange(existing.Parts.Where(p => !keptIds.Contains(p.Id) && (partsWithHistory.Contains(p.Id) || absorbedBy.Contains(p.Id)
             || !existingCatalog.IsPrimaryOfKey(p) || p.LinkedAlternativeIds.Count > 0 || linked.Contains(p.Id) || chosen.Contains(p.Id))));
 
         // Ürün: aynı ad (boşluklar kırpılarak, büyük/küçük harf duyarsız).

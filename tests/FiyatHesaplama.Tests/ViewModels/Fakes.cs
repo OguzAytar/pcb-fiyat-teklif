@@ -121,6 +121,12 @@ public sealed class InMemoryStockStore : FiyatHesaplama.Core.Abstractions.IStock
 
     public void AddMovements(IReadOnlyList<FiyatHesaplama.Core.Inventory.StockMovement> movements) => Saved.AddRange(movements);
 
+    public void ReassignMovements(IReadOnlyCollection<Guid> fromPartIds, Guid toPartId)
+    {
+        for (var i = 0; i < Saved.Count; i++)
+            if (fromPartIds.Contains(Saved[i].PartId)) Saved[i] = Saved[i] with { PartId = toPartId };
+    }
+
     public FiyatHesaplama.Core.Inventory.CartExportFormat LoadCartFormat() => Format;
 
     public void SaveCartFormat(FiyatHesaplama.Core.Inventory.CartExportFormat format) => Format = format;

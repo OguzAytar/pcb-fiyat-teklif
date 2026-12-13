@@ -12,6 +12,12 @@ public interface IStockStore
     /// <summary>Hareketleri tek işlemde ekler (ör. "satın alındı" ile birden çok giriş).</summary>
     void AddMovements(IReadOnlyList<StockMovement> movements);
 
+    /// <summary>
+    /// Parça birleştirme: kaynak parçaların tüm hareketleri hedef parçaya taşınır (geçmiş tek kayıtta toplanır, toplam
+    /// değişmez). Hareketlerin kendisi değişmez; yalnızca parça kimliği.
+    /// </summary>
+    void ReassignMovements(IReadOnlyCollection<Guid> fromPartIds, Guid toPartId);
+
     CartExportFormat LoadCartFormat();
 
     void SaveCartFormat(CartExportFormat format);

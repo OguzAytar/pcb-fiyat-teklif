@@ -34,6 +34,13 @@ public sealed class SqliteStockStore(SqliteDatabase database) : IStockStore
         return result;
     }
 
+    public void ReassignMovements(IReadOnlyCollection<Guid> fromPartIds, Guid toPartId) => database.InTransaction((c, tx) =>
+    {
+        foreach (var from in fromPartIds)
+            Exec(c, tx, "UPDATE stock_movements SET part_id = $to WHERE part_id = $from",
+                ("$to", toPartId.ToString()), ("$from", from.ToString()));
+    });
+
     public void AddMovements(IReadOnlyList<StockMovement> movements) => database.InTransaction((c, tx) =>
     {
         foreach (var m in movements)

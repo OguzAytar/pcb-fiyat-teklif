@@ -53,6 +53,18 @@ public sealed record Part
     /// <summary>Anahtar = Trim(Value)|Kılıf (karşılaştırma büyük/küçük harf duyarsız).</summary>
     public string Key => PartKey.Create(Value, Package);
 
+    /// <summary>
+    /// Eş değerler: aynı fiziksel parçanın BOM'lardaki başka adları (ör. buton için "ARTI", "OK"). Aynı kılıftaki bu
+    /// değerli satırlar da bu kayda bağlanır. Tam anahtarı olan ayrı bir kayıt varsa o önceliklidir.
+    /// </summary>
+    public ValueAliasList ValueAliases { get; init; } = ValueAliasList.Empty;
+
+    /// <summary>
+    /// Değerden bağımsız eşleş: bu kılıftaki, başka bir kayıtla (anahtar ya da eş değer) eşleşmeyen HER BOM satırı bu
+    /// kayda bağlanır. Değeri işlev adı olan parçalar içindir (butonlar, klemensler). Varsayılan kapalı (Excel kuralı).
+    /// </summary>
+    public bool MatchAnyValue { get; init; }
+
     public string OzdisanCode { get; init; } = "";
 
     /// <summary>Diğer tedarikçilerdeki kodlar (LCSC, Mouser…). Özdisan kodu <see cref="OzdisanCode"/> alanındadır.</summary>

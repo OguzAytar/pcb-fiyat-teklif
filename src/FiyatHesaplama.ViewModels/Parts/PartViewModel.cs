@@ -53,6 +53,12 @@ public sealed partial class PartViewModel : ObservableObject
     [ObservableProperty] private PartMatchType _matchType;
     [ObservableProperty] private string _note = "";
 
+    /// <summary>Eş değerler: aynı parçanın BOM'lardaki başka adları, "ARTI; OK; MENU".</summary>
+    [ObservableProperty] private string _valueAliasesText = "";
+
+    /// <summary>Bu kılıftaki, başka kayıtla eşleşmeyen her BOM satırı bu kayda bağlanır.</summary>
+    [ObservableProperty] private bool _matchAnyValue;
+
     /// <summary>"13.12.2026" ya da boş (bölüm 18).</summary>
     [ObservableProperty] private string _priceDateText = "";
 
@@ -125,6 +131,8 @@ public sealed partial class PartViewModel : ObservableObject
             PriceBreaksText = PriceBreakText.Format(part.PriceBreaks);
             PriceBreaksError = null;
             SupplierCodesText = part.SupplierCodes.ToString();
+            ValueAliasesText = part.ValueAliases.ToString();
+            MatchAnyValue = part.MatchAnyValue;
             SupplierCodesError = null;
             PriceDateText = part.PriceDate?.ToString("dd.MM.yyyy", TrFormat.Culture) ?? "";
         }
@@ -159,6 +167,8 @@ public sealed partial class PartViewModel : ObservableObject
             OrderMultiple = Math.Max(1, (int)(OrderMultiple.Value ?? 1)),
             PriceBreaks = breaks,
             SupplierCodes = codes,
+            ValueAliases = ValueAliasList.Parse(ValueAliasesText).Without(Value),
+            MatchAnyValue = MatchAnyValue,
         };
     }
 
@@ -172,6 +182,8 @@ public sealed partial class PartViewModel : ObservableObject
     partial void OnRatingChanged(string value) => RaiseChanged();
     partial void OnMatchTypeChanged(PartMatchType value) => RaiseChanged();
     partial void OnNoteChanged(string value) => RaiseChanged();
+    partial void OnValueAliasesTextChanged(string value) => RaiseChanged();
+    partial void OnMatchAnyValueChanged(bool value) => RaiseChanged();
 
     partial void OnSupplierCodesTextChanged(string value)
     {

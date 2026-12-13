@@ -117,6 +117,7 @@ public partial class App : Application
         services.AddSingleton<Workspace>();
         services.AddSingleton<InventoryBook>();
         services.AddSingleton<QuoteBook>();
+        services.AddSingleton<PartMergeService>();
         services.AddSingleton<MaterialPlanner>();
         services.AddSingleton<DocumentExports>();
         services.AddSingleton(TimeProvider.System);

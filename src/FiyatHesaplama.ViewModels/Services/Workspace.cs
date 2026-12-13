@@ -56,8 +56,8 @@ public sealed class Workspace(IWorkspaceStore store, IPersistenceScheduler persi
 
     public PartCatalog Catalog { get; private set; } = new([]);
 
-    /// <summary>Parça anahtarı → kullanıldığı BOM satırı sayısı.</summary>
-    public IReadOnlyDictionary<string, int> PartUsage { get; private set; } = new Dictionary<string, int>();
+    /// <summary>Ana kayıt kimliği → ona bağlanan BOM satırı sayısı (eş değer ve kılıf eşleşmeleri dahil).</summary>
+    public IReadOnlyDictionary<Guid, int> PartUsage { get; private set; } = new Dictionary<Guid, int>();
 
     public event EventHandler<WorkspaceChangedEventArgs>? Changed;
 
@@ -246,7 +246,39 @@ public sealed class Workspace(IWorkspaceStore store, IPersistenceScheduler persi
         Raise(WorkspaceChangeKind.Parts);
     }
 
-    public int UsageOf(Part part) => PartUsage.GetValueOrDefault(part.Key);
+    /// <summary>
+    /// Aynı fiziksel parçanın kayıtlarını <paramref name="targetId"/> kaydında birleştirir (<see cref="PartMerge.Merge"/>):
+    /// kaynaklar silinir, değerleri eş değer olur; diğer parçaların elle bağları ve ürünlerin alternatif onayları hedefe
+    /// çevrilir. Stok ve teklif onayları çağıranın işidir (PartMergeService). Fiyat tarihi korunur.
+    /// </summary>
+    /// <returns>Birleşik kayıt; hedef ya da kaynak yoksa null.</returns>
+    public Part? MergeParts(Guid targetId, IReadOnlyCollection<Guid> sourceIds)
+    {
+        if (FindPart(targetId) is not { } target) return null;
+        var sources = sourceIds.Where(id => id != targetId).Select(FindPart).OfType<Part>().ToList();
+        if (sources.Count == 0) return null;
+
+        var merged = PartMerge.Merge(target, sources);
+        var ids = sources.Select(s => s.Id).ToHashSet();
+        _parts.RemoveAll(p => ids.Contains(p.Id));
+        foreach (var id in ids) persistence.Schedule($"part:{id}", () => store.DeletePart(id));
+        Store(merged);
+        foreach (var other in _parts.ToList())
+            if (other.Id != merged.Id && PartMerge.RemapLinks(other, ids, merged.Id) is { } relinked) Store(relinked);
+
+        for (var i = 0; i < _products.Count; i++)
+            if (PartMerge.RemapProduct(_products[i], ids, merged.Id) is { } product)
+            {
+                _products[i] = product;
+                persistence.Schedule($"product:{product.Id}", () => store.SaveProduct(product));
+            }
+
+        RebuildDerived();
+        Raise(WorkspaceChangeKind.Parts | WorkspaceChangeKind.ProductList);
+        return merged;
+    }
+
+    public int UsageOf(Part part) => PartUsage.GetValueOrDefault(Catalog.Find(part.Key)?.Id ?? part.Id);
 
     // ------------------------------------------------------------------ alternatifler
 
@@ -318,7 +350,7 @@ public sealed class Workspace(IWorkspaceStore store, IPersistenceScheduler persi
         RebuildUsage();
     }
 
-    private void RebuildUsage() => PartUsage = Core.Bom.PartUsage.CountByKey(_products);
+    private void RebuildUsage() => PartUsage = Core.Bom.PartUsage.CountByPart(_products, Catalog);
 
     private void Raise(WorkspaceChangeKind kind, Guid? productId = null, object? source = null) =>
         Changed?.Invoke(this, new WorkspaceChangedEventArgs(kind, productId, source));

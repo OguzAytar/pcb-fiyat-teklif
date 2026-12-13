@@ -23,6 +23,8 @@
             <Button Content="Filtreyi temizle" Command="{Binding ClearFiltersCommand}" Style="{StaticResource ToolbarButton}" />
             <Button Content="Parça ekle" Command="{Binding AddCommand}" Style="{StaticResource ToolbarButton}" />
             <Button Content="Sil" Command="{Binding DeleteCommand}" Style="{StaticResource ToolbarButton}" />
+            <Button Content="Aynılarını birleştir" Command="{Binding MergeDuplicatesCommand}" Style="{StaticResource ToolbarButton}"
+                    ToolTip="Seçili kayıtla aynı kılıf ve Özdisan kodundaki (ya da üretici parça no) kayıtları bu kayıtta birleştirir. Seçili kaydın değeri ana ad kalır, diğerleri eş değer olur; stok ve onaylar taşınır." />
             <Button Content="Marka alternatifi ekle" Command="{Binding AddBrandAlternativeCommand}" Style="{StaticResource ToolbarButton}"
                     ToolTip="Seçili parçayla aynı değer ve kılıfta yeni bir kayıt (ör. ROYALOHM 1K'nın yanına SAMSUNG 1K). Maliyet ana kayıttan hesaplanmaya devam eder." />
             <TextBlock Text="{Binding CountText}" VerticalAlignment="Center" Style="{StaticResource Hint}" Margin="8,0" />
@@ -180,6 +182,26 @@
                         </Style>
                     </DataGridTextColumn.ElementStyle>
                 </DataGridTextColumn>
+                <DataGridTextColumn Header="Eş değerler" Binding="{Binding ValueAliasesText}" Width="140">
+                    <DataGridTextColumn.HeaderStyle>
+                        <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+                            <Setter Property="ToolTip" Value="Aynı parçanın BOM'lardaki başka adları, noktalı virgülle (ör. ARTI; OK; MENU). Aynı kılıftaki bu değerli satırlar bu kayda bağlanır." />
+                        </Style>
+                    </DataGridTextColumn.HeaderStyle>
+                </DataGridTextColumn>
+                <DataGridTemplateColumn Header="Her değer" Width="78" MinWidth="78" SortMemberPath="MatchAnyValue">
+                    <DataGridTemplateColumn.HeaderStyle>
+                        <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+                            <Setter Property="ToolTip" Value="Değerden bağımsız eşleş: bu kılıftaki, başka bir kayıtla eşleşmeyen HER BOM satırı bu kayda bağlanır (butonlar, klemensler gibi değeri işlev adı olan parçalar için)." />
+                        </Style>
+                    </DataGridTemplateColumn.HeaderStyle>
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <CheckBox IsChecked="{Binding MatchAnyValue, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center"
+                                      AutomationProperties.Name="Değerden bağımsız eşleş" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
                 <DataGridTextColumn Header="Birim fiyat" Binding="{Binding UnitPrice.Text}" Width="85" ElementStyle="{StaticResource NumericCell}" />
                 <DataGridTextColumn Header="Maliyette" Binding="{Binding CostText}" IsReadOnly="True" Width="120">
                     <DataGridTextColumn.HeaderStyle>

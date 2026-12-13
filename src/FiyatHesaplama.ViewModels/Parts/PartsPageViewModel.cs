@@ -24,12 +24,14 @@ public sealed partial class PartsPageViewModel : PageViewModel,
 {
     private readonly Workspace _workspace;
     private readonly IDialogService _dialogs;
+    private readonly PartMergeService _merger;
 
-    public PartsPageViewModel(Workspace workspace, IDialogService dialogs, IMessenger messenger)
+    public PartsPageViewModel(Workspace workspace, IDialogService dialogs, IMessenger messenger, PartMergeService? merger = null)
         : base("Parça Veritabanı")
     {
         _workspace = workspace;
         _dialogs = dialogs;
+        _merger = merger ?? new PartMergeService(workspace);
         _matchFilter = MatchFilters[0];
         Alternatives = new PartAlternativesViewModel(workspace);
         SupplierPrices = new PartSupplierPricesViewModel(workspace);
@@ -60,7 +62,7 @@ public sealed partial class PartsPageViewModel : PageViewModel,
     [ObservableProperty] private bool _onlyUnused;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(DeleteCommand), nameof(AddBrandAlternativeCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteCommand), nameof(AddBrandAlternativeCommand), nameof(MergeDuplicatesCommand))]
     private PartViewModel? _selectedPart;
 
     partial void OnSelectedPartChanged(PartViewModel? value)
@@ -91,6 +93,35 @@ public sealed partial class PartsPageViewModel : PageViewModel,
     }
 
     private bool HasSelection() => SelectedPart is not null;
+
+    /// <summary>
+    /// Seçili kayıtla aynı parça olan kayıtları (aynı kılıf + aynı Özdisan kodu ya da üretici parça no) seçili kayıtta
+    /// birleştirir. Seçili kaydın değeri ana ad kalır; diğerlerinin değerleri eş değer olur, BOM'lar eşleşmeye devam eder.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(HasDuplicates))]
+    private void MergeDuplicates()
+    {
+        if (SelectedPart is null || _workspace.FindPart(SelectedPart.Id) is not { } target) return;
+        var duplicates = _merger.DuplicatesOf(target.Id);
+        if (duplicates.Count == 0) return;
+
+        var stock = _merger.StockOf(duplicates.Select(d => d.Id));
+        var list = string.Join("\n", duplicates.Take(20).Select(d => $"• {d.Value}" + (d.ManufacturerPartNumber.Length > 0 ? $" ({d.ManufacturerPartNumber})" : "")))
+                   + (duplicates.Count > 20 ? $"\n… ve {duplicates.Count - 20} tane daha" : "");
+        var message =
+            $"Aynı parça ({target.Package}, {(target.OzdisanCode.Length > 0 ? target.OzdisanCode : target.ManufacturerPartNumber)}) olan {duplicates.Count} kayıt " +
+            $"'{target.Value}' kaydında birleştirilecek:\n{list}\n\n" +
+            "• Bu değerler eş değer olur; onları kullanan BOM satırları bu kayda bağlanmaya devam eder.\n" +
+            (stock != 0 ? $"• Stokları ({stock} adet) ve hareket geçmişleri bu kayda taşınır.\n" : "• Stok hareket geçmişleri (varsa) bu kayda taşınır.\n") +
+            "• Ürün ve teklif alternatif onayları ile alternatif bağları korunur.\n" +
+            $"• Fiyat, kodlar ve diğer alanlar '{target.Value}' kaydından alınır.\n\n" +
+            "Geri alınamaz (uygulama açılışında alınan yedekten dönülebilir). Devam edilsin mi?";
+        if (!_dialogs.Confirm("Aynı parçaları birleştir", message)) return;
+
+        _merger.Merge(target.Id, duplicates.Select(d => d.Id).ToList());
+    }
+
+    private bool HasDuplicates() => SelectedPart is not null && _merger.DuplicatesOf(SelectedPart.Id).Count > 0;
 
     /// <summary>
     /// Aynı Değer + Kılıf'la yeni bir marka kaydı (ör. ROYALOHM 1K'nın yanına SAMSUNG 1K). Ana kayıt değişmez;
@@ -197,7 +228,7 @@ public sealed partial class PartsPageViewModel : PageViewModel,
 
         foreach (var p in AllParts)
         {
-            p.UsageCount = _workspace.PartUsage.GetValueOrDefault(p.Key);
+            p.UsageCount = _workspace.FindPart(p.Id) is { } raw ? _workspace.UsageOf(raw) : 0;
             p.IsDuplicateKey = duplicates.Contains(p.Key);
             if (catalog.FindById(p.Id) is { } part)
             {
@@ -208,9 +239,15 @@ public sealed partial class PartsPageViewModel : PageViewModel,
             ShowPriceAge(p);
         }
 
-        Warning = duplicates.Count > 0
-            ? $"Birden çok ana kayıt: {string.Join(", ", duplicates)}. BOM yalnızca ilkini kullanır; alternatifler panelinden birini 'Ana yap'ın."
-            : null;
+        var mergeable = PartMerge.Groups(_workspace.Parts);
+        var warnings = new List<string>();
+        if (duplicates.Count > 0)
+            warnings.Add($"Birden çok ana kayıt: {string.Join(", ", duplicates)}. BOM yalnızca ilkini kullanır; alternatifler panelinden birini 'Ana yap'ın.");
+        if (mergeable.Count > 0)
+            warnings.Add($"Aynı parça olup ayrı kaydedilmiş {mergeable.Sum(g => g.Count)} kayıt var ({mergeable.Count} parça; aynı kılıf ve Özdisan kodu / üretici parça no, " +
+                         $"ör. {string.Join(", ", mergeable[0].Take(3).Select(p => p.Value))}). Ana ad olacak kaydı seçip 'Aynılarını birleştir'e basın.");
+        Warning = warnings.Count > 0 ? string.Join("\n", warnings) : null;
+        MergeDuplicatesCommand.NotifyCanExecuteChanged();
         UpdateCount();
         Alternatives.Refresh();        // kendi düzenlememizde de (ör. üretici değişti) panel tazelenir
         SupplierPrices.Refresh();      // kur değişince TL karşılıkları da
