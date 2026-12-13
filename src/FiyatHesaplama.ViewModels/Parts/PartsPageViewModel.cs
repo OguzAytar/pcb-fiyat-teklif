@@ -1,0 +1,192 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
+using FiyatHesaplama.Core.Bom;
+using FiyatHesaplama.ViewModels.Bom;
+using FiyatHesaplama.ViewModels.Infrastructure;
+using FiyatHesaplama.ViewModels.Services;
+
+namespace FiyatHesaplama.ViewModels.Parts;
+
+/// <summary>Eşleşme türü filtresi seçeneği (null = tümü).</summary>
+public sealed record MatchFilterOption(string Name, PartMatchType? Type);
+
+/// <summary>
+/// Parça veritabanı sayfası (prompt.md bölüm 7): arama, tür filtresi, "yalnızca kullanılmayanlar",
+/// satır içi düzenleme, kullanım sayısı ve tekrar eden anahtar uyarısı.
+/// BOM sayfasından gelen "parça ekle / aç" mesajlarını dinler.
+/// </summary>
+public sealed partial class PartsPageViewModel : PageViewModel,
+    IRecipient<AddPartRequestedMessage>, IRecipient<OpenPartRequestedMessage>
+{
+    private readonly Workspace _workspace;
+    private readonly IDialogService _dialogs;
+
+    public PartsPageViewModel(Workspace workspace, IDialogService dialogs, IMessenger messenger)
+        : base("Parça Veritabanı")
+    {
+        _workspace = workspace;
+        _dialogs = dialogs;
+        _matchFilter = MatchFilters[0];
+        messenger.RegisterAll(this);
+
+        _workspace.Changed += (_, e) => OnWorkspaceChanged(e);
+        Rebuild();
+    }
+
+    public ObservableCollection<PartViewModel> AllParts { get; } = [];
+    public ObservableCollection<PartViewModel> VisibleParts { get; } = [];
+
+    public IReadOnlyList<MatchFilterOption> MatchFilters { get; } =
+    [
+        new("Tümü", null),
+        .. Enum.GetValues<PartMatchType>().Select(t => new MatchFilterOption(BomLineViewModel.StatusName(t), t)),
+    ];
+
+    [ObservableProperty] private string _searchText = "";
+    [ObservableProperty] private MatchFilterOption? _matchFilter;
+    [ObservableProperty] private bool _onlyUnused;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(DeleteCommand))]
+    private PartViewModel? _selectedPart;
+
+    [ObservableProperty] private string _countText = "";
+    [ObservableProperty] private string? _warning;
+
+    partial void OnSearchTextChanged(string value) => ApplyFilter();
+    partial void OnMatchFilterChanged(MatchFilterOption? value) => ApplyFilter();
+    partial void OnOnlyUnusedChanged(bool value) => ApplyFilter();
+
+    // ------------------------------------------------------------------ komutlar
+
+    [RelayCommand]
+    private void Add() => AddPart(new Part { Value = "", MatchType = PartMatchType.Exact });
+
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private void Delete()
+    {
+        var part = SelectedPart!;
+        var usage = part.UsageCount > 0 ? $" Bu parça {part.UsageCount} BOM satırında kullanılıyor; o satırlar fiyatsız kalacak." : "";
+        if (!_dialogs.Confirm("Parçayı sil", $"'{part.Key}' silinsin mi?{usage}")) return;
+        _workspace.DeletePart(part.Id);
+    }
+
+    private bool HasSelection() => SelectedPart is not null;
+
+    [RelayCommand]
+    private void ClearFilters()
+    {
+        SearchText = "";
+        MatchFilter = MatchFilters[0];
+        OnlyUnused = false;
+    }
+
+    public void Receive(AddPartRequestedMessage message)
+    {
+        // Aynı anahtar zaten varsa yenisini açmak yerine onu göster (çift kayıt oluşmasın).
+        var existing = AllParts.FirstOrDefault(p => string.Equals(p.Key, PartKey.Create(message.Value, message.Package), StringComparison.OrdinalIgnoreCase));
+        if (existing is not null)
+        {
+            Reveal(existing);
+            return;
+        }
+
+        AddPart(new Part { Value = message.Value, Package = message.Package, MatchType = PartMatchType.Exact });
+    }
+
+    public void Receive(OpenPartRequestedMessage message)
+    {
+        if (AllParts.FirstOrDefault(p => p.Id == message.PartId) is { } part) Reveal(part);
+    }
+
+    private void AddPart(Part part)
+    {
+        _workspace.SavePart(part);              // Changed → Rebuild ile listeye girer
+        if (AllParts.FirstOrDefault(p => p.Id == part.Id) is { } vm) Reveal(vm);
+    }
+
+    private void Reveal(PartViewModel part)
+    {
+        ClearFilters();
+        SelectedPart = part;
+    }
+
+    // ------------------------------------------------------------------ senkronizasyon
+
+    private void OnWorkspaceChanged(WorkspaceChangedEventArgs e)
+    {
+        if (ReferenceEquals(e.Source, this))
+            RefreshStatus();       // kendi düzenlememiz: satırları yeniden kurma (hücre düzenlemesi bozulmasın)
+        else if (e.Kind.HasFlag(WorkspaceChangeKind.Parts))
+            Rebuild();
+        else
+            RefreshStatus();       // ürün/BOM değişti → kullanım sayıları değişmiş olabilir
+    }
+
+    private void Rebuild()
+    {
+        var selectedId = SelectedPart?.Id;
+        foreach (var p in AllParts) p.Changed -= OnPartEdited;
+        AllParts.Clear();
+
+        foreach (var part in _workspace.Parts.OrderBy(p => p.Value, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Package))
+        {
+            var vm = new PartViewModel(part);
+            vm.Changed += OnPartEdited;
+            AllParts.Add(vm);
+        }
+
+        RefreshStatus();
+        ApplyFilter();
+        SelectedPart = AllParts.FirstOrDefault(p => p.Id == selectedId);
+    }
+
+    private void OnPartEdited(object? sender, EventArgs e)
+    {
+        var vm = (PartViewModel)sender!;
+        if (!vm.HasError) _workspace.SavePart(vm.ToPart(), this);
+    }
+
+    /// <summary>Kullanım sayıları, tekrar eden anahtarlar ve sayaç metni.</summary>
+    private void RefreshStatus()
+    {
+        var duplicates = AllParts.GroupBy(p => p.Key, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var p in AllParts)
+        {
+            p.UsageCount = _workspace.PartUsage.GetValueOrDefault(p.Key);
+            p.IsDuplicateKey = duplicates.Contains(p.Key);
+        }
+
+        Warning = duplicates.Count > 0
+            ? $"Tekrar eden anahtar: {string.Join(", ", duplicates)}. BOM yalnızca ilk kaydı kullanır."
+            : null;
+        UpdateCount();
+    }
+
+    private void ApplyFilter()
+    {
+        var search = SearchText.Trim();
+        VisibleParts.Clear();
+        foreach (var p in AllParts.Where(p => Matches(p, search)))
+            VisibleParts.Add(p);
+        UpdateCount();
+    }
+
+    private bool Matches(PartViewModel p, string search) =>
+        (MatchFilter?.Type is not { } type || p.MatchType == type)
+        && (!OnlyUnused || p.IsUnused)
+        && (search.Length == 0
+            || p.Key.Contains(search, StringComparison.CurrentCultureIgnoreCase)
+            || p.OzdisanCode.Contains(search, StringComparison.CurrentCultureIgnoreCase)
+            || p.Manufacturer.Contains(search, StringComparison.CurrentCultureIgnoreCase)
+            || p.Description.Contains(search, StringComparison.CurrentCultureIgnoreCase));
+
+    private void UpdateCount() =>
+        CountText = VisibleParts.Count == AllParts.Count
+            ? $"{AllParts.Count} parça"
+            : $"{VisibleParts.Count} / {AllParts.Count} parça";
+}

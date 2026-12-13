@@ -1,12 +1,35 @@
 ﻿using System.Globalization;
+using System.IO;
 using System.Windows;
 using System.Windows.Markup;
+using System.Windows.Threading;
+using CommunityToolkit.Mvvm.Messaging;
+using FiyatHesaplama.Core.Abstractions;
 using FiyatHesaplama.Core.Formatting;
+using FiyatHesaplama.Data;
+using FiyatHesaplama.Interop.Excel;
+using FiyatHesaplama.ViewModels;
+using FiyatHesaplama.ViewModels.Bom;
+using FiyatHesaplama.ViewModels.Comparison;
+using FiyatHesaplama.ViewModels.Import;
+using FiyatHesaplama.ViewModels.Infrastructure;
+using FiyatHesaplama.ViewModels.Parts;
+using FiyatHesaplama.ViewModels.Products;
+using FiyatHesaplama.ViewModels.Services;
+using FiyatHesaplama.ViewModels.Settings;
+using FiyatHesaplama.Wpf.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FiyatHesaplama.Wpf;
 
+/// <summary>
+/// Kompozisyon kökü: tüm bağımlılıklar yalnızca burada birbirine bağlanır.
+/// Katmanlar: Core (hesap) ← Data / Interop (dış dünya) ← ViewModels (sunum) ← Wpf (görünüm + bu dosya).
+/// </summary>
 public partial class App : Application
 {
+    private ServiceProvider? _services;
+
     static App()
     {
         // WPF binding'leri CurrentCulture'ı değil, FrameworkElement.Language'ı (varsayılan en-US) kullanır.
@@ -18,5 +41,84 @@ public partial class App : Application
         FrameworkElement.LanguageProperty.OverrideMetadata(
             typeof(FrameworkElement),
             new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(TrFormat.Culture.IetfLanguageTag)));
+    }
+
+    /// <summary>Veritabanı: %LOCALAPPDATA%\FiyatHesaplama\fiyat.db</summary>
+    public static string DatabasePath { get; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FiyatHesaplama", "fiyat.db");
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        DispatcherUnhandledException += OnUnhandledException;
+
+        try
+        {
+            _services = ConfigureServices().BuildServiceProvider();
+            _services.GetRequiredService<Workspace>().Load();
+
+            var window = new MainWindow { DataContext = _services.GetRequiredService<ShellViewModel>() };
+            MainWindow = window;
+            window.Show();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Uygulama başlatılamadı:\n\n{ex.Message}\n\nVeritabanı: {DatabasePath}",
+                "PCB Fiyat Hesaplama", MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(1);
+        }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        // Bekleyen kayıtlar (son 500 ms içindeki değişiklikler) kapanmadan yazılır.
+        _services?.Dispose();
+        base.OnExit(e);
+    }
+
+    private static ServiceCollection ConfigureServices()
+    {
+        var services = new ServiceCollection();
+
+        // Veri ve dış dünya
+        services.AddSingleton(_ =>
+        {
+            var database = new SqliteDatabase(DatabasePath);
+            database.Migrate();
+            return database;
+        });
+        services.AddSingleton<IWorkspaceStore, SqliteWorkspaceStore>();
+        services.AddSingleton<IWorkbookImporter, ClosedXmlWorkbookImporter>();
+
+        // Uygulama durumu
+        services.AddSingleton(_ => new DebouncedPersistence());
+        services.AddSingleton<IPersistenceScheduler>(sp => sp.GetRequiredService<DebouncedPersistence>());
+        services.AddSingleton<Workspace>();
+        services.AddSingleton<ProductSelection>();
+        services.AddSingleton<IMessenger>(WeakReferenceMessenger.Default);
+
+        // Arayüz servisleri (WPF uygulamaları)
+        services.AddSingleton<IDialogService, WpfDialogService>();
+        services.AddSingleton<IFilePickerService, WpfFilePickerService>();
+        services.AddSingleton<IUiDispatcher, WpfUiDispatcher>();
+
+        // Sayfalar (uygulama boyunca tek örnek: sekme değişince durum korunur)
+        services.AddSingleton<ProductsPageViewModel>();
+        services.AddSingleton<ComparisonPageViewModel>();
+        services.AddSingleton<BomPageViewModel>();
+        services.AddSingleton<PartsPageViewModel>();
+        services.AddSingleton<AssumptionsPageViewModel>();
+        services.AddSingleton<ImportPageViewModel>();
+        services.AddSingleton<ShellViewModel>();
+
+        return services;
+    }
+
+    private void OnUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        // Beklenmeyen hata uygulamayı kapatmasın; kullanıcı görsün, veri kaybı olmasın.
+        MessageBox.Show(MainWindow, $"Beklenmeyen bir hata oluştu:\n\n{e.Exception.Message}", "Hata",
+            MessageBoxButton.OK, MessageBoxImage.Error);
+        e.Handled = true;
     }
 }

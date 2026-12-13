@@ -1,0 +1,99 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:v="clr-namespace:FiyatHesaplama.Wpf.Views"
+                    xmlns:products="clr-namespace:FiyatHesaplama.ViewModels.Products;assembly=FiyatHesaplama.ViewModels"
+                    xmlns:comparison="clr-namespace:FiyatHesaplama.ViewModels.Comparison;assembly=FiyatHesaplama.ViewModels"
+                    xmlns:bom="clr-namespace:FiyatHesaplama.ViewModels.Bom;assembly=FiyatHesaplama.ViewModels"
+                    xmlns:parts="clr-namespace:FiyatHesaplama.ViewModels.Parts;assembly=FiyatHesaplama.ViewModels"
+                    xmlns:settings="clr-namespace:FiyatHesaplama.ViewModels.Settings;assembly=FiyatHesaplama.ViewModels"
+                    xmlns:import="clr-namespace:FiyatHesaplama.ViewModels.Import;assembly=FiyatHesaplama.ViewModels">
+
+    <!--
+        ViewModel türü → View eşlemesi. Sekme içeriği seçili sayfanın türüne göre buradan bulunur.
+        Yeni sayfa = bir DataTemplate daha. Basit sayfalar (varsayımlar, içe aktarma) ayrı dosya açmadan burada.
+    -->
+    <DataTemplate DataType="{x:Type products:ProductsPageViewModel}">
+        <v:ProductsView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type comparison:ComparisonPageViewModel}">
+        <v:ComparisonView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type bom:BomPageViewModel}">
+        <v:BomView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type parts:PartsPageViewModel}">
+        <v:PartsView />
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type settings:AssumptionsPageViewModel}">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="16" MaxWidth="760" HorizontalAlignment="Left">
+                <TextBlock Text="Genel Varsayımlar" Style="{StaticResource PageTitle}" />
+                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,12"
+                           Text="Bu değerler tüm ürünlerin hesabında kullanılır; değişiklik anında tüm ekranlara yansır." />
+                <ItemsControl ItemsSource="{Binding Inputs}" />
+                <Grid Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="230" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Marj yöntemi" VerticalAlignment="Center" />
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding MarginMethods}" SelectedItem="{Binding SelectedMarginMethod}"
+                              DisplayMemberPath="Name" HorizontalAlignment="Left" MinWidth="380" />
+                </Grid>
+            </StackPanel>
+        </ScrollViewer>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type import:ImportPageViewModel}">
+        <DockPanel Margin="16">
+            <StackPanel DockPanel.Dock="Top">
+                <TextBlock Text="Excel'den İçe Aktar" Style="{StaticResource PageTitle}" />
+                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10"
+                           Text="PCB Fiyat Hesaplama çalışma kitabındaki varsayımlar, ürünler, BOM'lar ve parça veritabanı okunur. Onaylamadan önce uygulamanın Excel ile aynı sonucu verip vermediği aşağıda gösterilir." />
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                    <Button Content="Excel dosyası seç…" Command="{Binding ChooseFileCommand}" Style="{StaticResource ToolbarButton}" />
+                    <TextBlock Text="{Binding FilePath}" VerticalAlignment="Center" Style="{StaticResource Hint}" />
+                </StackPanel>
+                <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" Margin="0,0,0,8" />
+            </StackPanel>
+
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,10,0,0"
+                        Visibility="{Binding HasPreview, Converter={StaticResource BoolToVisibility}}">
+                <Button Content="İçe aktar (mevcut verinin yerine geçer)" Command="{Binding ApplyCommand}" Style="{StaticResource ToolbarButton}" />
+                <TextBlock Text="✔ Tüm sonuçlar Excel ile aynı." Foreground="#1E7E34" FontWeight="SemiBold" VerticalAlignment="Center"
+                           Visibility="{Binding AllMatch, Converter={StaticResource BoolToVisibility}}" />
+            </StackPanel>
+
+            <Grid Visibility="{Binding HasPreview, Converter={StaticResource BoolToVisibility}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" MaxHeight="180" />
+                </Grid.RowDefinitions>
+                <DataGrid ItemsSource="{Binding Parity}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column">
+                    <DataGrid.RowStyle>
+                        <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Matches}" Value="False">
+                                    <Setter Property="Background" Value="{StaticResource ErrorBackground}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </DataGrid.RowStyle>
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Ürün" Binding="{Binding Product}" Width="200" />
+                        <DataGridTextColumn Header="Değer" Binding="{Binding Measure}" Width="200" />
+                        <DataGridTextColumn Header="Excel" Binding="{Binding Excel}" Width="130" />
+                        <DataGridTextColumn Header="Uygulama" Binding="{Binding App}" Width="130" />
+                        <DataGridCheckBoxColumn Header="Aynı" Binding="{Binding Matches}" Width="60" />
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock Grid.Row="1" Text="Uyarılar" Style="{StaticResource SectionTitle}"
+                           Visibility="{Binding Warnings.Count, Converter={StaticResource EmptyToCollapsed}}" />
+                <ListBox Grid.Row="2" ItemsSource="{Binding Warnings}"
+                         Visibility="{Binding Warnings.Count, Converter={StaticResource EmptyToCollapsed}}" />
+            </Grid>
+        </DockPanel>
+    </DataTemplate>
+</ResourceDictionary>

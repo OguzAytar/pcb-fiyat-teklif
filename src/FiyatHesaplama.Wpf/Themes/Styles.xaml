@@ -1,0 +1,111 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="clr-namespace:FiyatHesaplama.Wpf.Converters"
+                    xmlns:b="clr-namespace:FiyatHesaplama.Wpf.Behaviors"
+                    xmlns:inf="clr-namespace:FiyatHesaplama.ViewModels.Infrastructure;assembly=FiyatHesaplama.ViewModels">
+
+    <!-- Renk dili (prompt.md bölüm 9): girdi = mavi, hesaplanan = gri zemin, hata = kırmızı, uyarı = sarı. -->
+    <SolidColorBrush x:Key="InputForeground" Color="#1F4E9E" />
+    <SolidColorBrush x:Key="InputBorder" Color="#7FA3D9" />
+    <SolidColorBrush x:Key="CalculatedBackground" Color="#F1F1F1" />
+    <SolidColorBrush x:Key="ErrorBrush" Color="#C62828" />
+    <SolidColorBrush x:Key="ErrorBackground" Color="#FDECEA" />
+    <SolidColorBrush x:Key="WarningBackground" Color="#FFF3CD" />
+    <SolidColorBrush x:Key="WarningBorder" Color="#E0B000" />
+    <SolidColorBrush x:Key="SectionBackground" Color="#E8EEF7" />
+    <SolidColorBrush x:Key="MutedForeground" Color="#666666" />
+
+    <c:MatchTypeToBrushConverter x:Key="MatchTypeToBrush" />
+    <c:MatchTypeToTextConverter x:Key="MatchTypeToText" />
+    <c:MarginLevelToBrushConverter x:Key="MarginLevelToBrush" />
+    <c:EmptyToCollapsedConverter x:Key="EmptyToCollapsed" />
+    <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
+    <!-- Sayısal giriş kutusu: DataContext bir NumericInput olmalı. -->
+    <Style x:Key="NumericBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+        <Setter Property="Text" Value="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+        <Setter Property="IsReadOnly" Value="{Binding IsReadOnly}" />
+        <Setter Property="b:InputBehaviors.IsNumeric" Value="True" />
+        <Setter Property="Foreground" Value="{StaticResource InputForeground}" />
+        <Setter Property="BorderBrush" Value="{StaticResource InputBorder}" />
+        <Setter Property="TextAlignment" Value="Right" />
+        <Setter Property="MinWidth" Value="110" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding HasError}" Value="True">
+                <Setter Property="BorderBrush" Value="{StaticResource ErrorBrush}" />
+                <Setter Property="BorderThickness" Value="2" />
+                <Setter Property="ToolTip" Value="{Binding Error}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Hesaplanan değer kutusu (salt okunur, gri zemin). -->
+    <Style x:Key="CalculatedValue" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource CalculatedBackground}" />
+        <Setter Property="Padding" Value="8,3" />
+        <Setter Property="CornerRadius" Value="3" />
+    </Style>
+
+    <Style x:Key="PageTitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="20" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="0,0,0,10" />
+    </Style>
+
+    <Style x:Key="SectionTitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="0,14,0,6" />
+    </Style>
+
+    <Style x:Key="Hint" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource MutedForeground}" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <!-- Uyarı ve hata şeritleri: metin boşsa gizlenir. Kullanım: <Border Style="{StaticResource WarningBanner}" DataContext="{Binding Warning}"> -->
+    <Style x:Key="WarningBanner" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource WarningBackground}" />
+        <Setter Property="BorderBrush" Value="{StaticResource WarningBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="10,6" />
+        <Setter Property="Margin" Value="0,0,0,8" />
+        <Setter Property="Visibility" Value="{Binding Converter={StaticResource EmptyToCollapsed}}" />
+    </Style>
+
+    <Style x:Key="ErrorBanner" TargetType="Border" BasedOn="{StaticResource WarningBanner}">
+        <Setter Property="Background" Value="{StaticResource ErrorBackground}" />
+        <Setter Property="BorderBrush" Value="{StaticResource ErrorBrush}" />
+    </Style>
+
+    <Style x:Key="ToolbarButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Margin" Value="0,0,6,0" />
+        <Setter Property="Padding" Value="12,4" />
+    </Style>
+
+    <!-- Etiketli girdi satırı (ürün ve varsayım panelleri bu şablondan üretilir). -->
+    <DataTemplate DataType="{x:Type inf:LabeledInput}">
+        <Grid Margin="0,3">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="230" />
+                <ColumnDefinition Width="130" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock Text="{Binding Label}" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <TextBox Grid.Column="1" DataContext="{Binding Input}" Style="{StaticResource NumericBox}" />
+            <TextBlock Grid.Column="2" Text="{Binding Unit}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,0,0,0" />
+            <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2">
+                <TextBlock Style="{StaticResource Hint}" Text="{Binding Hint}"
+                           Visibility="{Binding Hint, Converter={StaticResource EmptyToCollapsed}}" />
+                <TextBlock Foreground="{StaticResource ErrorBrush}" FontSize="11" TextWrapping="Wrap" Text="{Binding Input.Error}"
+                           Visibility="{Binding Input.Error, Converter={StaticResource EmptyToCollapsed}}" />
+            </StackPanel>
+        </Grid>
+    </DataTemplate>
+</ResourceDictionary>

@@ -1,0 +1,175 @@
+<UserControl x:Class="FiyatHesaplama.Wpf.Views.ProductsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:FiyatHesaplama.ViewModels.Products;assembly=FiyatHesaplama.ViewModels"
+             xmlns:pres="clr-namespace:FiyatHesaplama.ViewModels.Presentation;assembly=FiyatHesaplama.ViewModels"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:ProductsPageViewModel}">
+    <Grid Margin="12">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="260" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Sol: ürün listesi -->
+        <DockPanel Margin="0,0,12,0">
+            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                <Button Content="Ekle" Command="{Binding AddCommand}" Style="{StaticResource ToolbarButton}" />
+                <Button Content="Kopyala" Command="{Binding DuplicateCommand}" Style="{StaticResource ToolbarButton}" />
+                <Button Content="Sil" Command="{Binding DeleteCommand}" Style="{StaticResource ToolbarButton}" />
+            </WrapPanel>
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="0,0,0,8"
+                       Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}"
+                       Text="Henüz ürün yok. 'Ekle' ile yeni ürün oluşturun ya da 'Excel'den İçe Aktar' sekmesinden mevcut çalışma kitabını alın." />
+            <ListBox ItemsSource="{Binding Products}" SelectedItem="{Binding SelectedProduct}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:ProductListItem}">
+                        <StackPanel Margin="2,4">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="⚠ " Foreground="{StaticResource WarningBorder}"
+                                           Visibility="{Binding HasWarning, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+
+        <!-- Sağ: seçili ürünün editörü -->
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                      DataContext="{Binding Editor}"
+                      Visibility="{Binding Converter={StaticResource EmptyToCollapsed}}">
+            <StackPanel d:DataContext="{d:DesignInstance vm:ProductEditorViewModel}" Margin="0,0,12,0">
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="120" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" FontSize="18" FontWeight="SemiBold" />
+                    <TextBlock Grid.Column="1" Text="Revizyon" VerticalAlignment="Center" Margin="12,0,6,0" />
+                    <TextBox Grid.Column="2" Text="{Binding Revision, UpdateSourceTrigger=PropertyChanged}" />
+                </Grid>
+
+                <Border Style="{StaticResource ErrorBanner}" DataContext="{Binding Error}">
+                    <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                </Border>
+                <Border Style="{StaticResource WarningBanner}" DataContext="{Binding Warning}">
+                    <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                </Border>
+
+                <WrapPanel>
+                    <!-- Girdiler -->
+                    <StackPanel Width="520" Margin="0,0,24,0">
+                        <TextBlock Text="Girdiler" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                        <ItemsControl ItemsSource="{Binding Inputs}" />
+                    </StackPanel>
+
+                    <StackPanel Width="440">
+                        <!-- İskonto -->
+                        <TextBlock Text="İskonto" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                        <Grid DataContext="{Binding Discount}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="170" />
+                                <ColumnDefinition Width="130" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="İskonto %" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="1" Margin="0,3" DataContext="{Binding Percent}" Style="{StaticResource NumericBox}" />
+                            <TextBlock Grid.Column="2" Text="📌 sabit" Style="{StaticResource Hint}" Margin="8,0" VerticalAlignment="Center"
+                                       Visibility="{Binding IsPercentPinned, Converter={StaticResource BoolToVisibility}}" />
+
+                            <TextBlock Grid.Row="1" Text="İskonto tutarı (TRY/kart)" VerticalAlignment="Center" />
+                            <TextBox Grid.Row="1" Grid.Column="1" Margin="0,3" DataContext="{Binding Amount}" Style="{StaticResource NumericBox}" />
+                            <TextBlock Grid.Row="1" Grid.Column="2" Text="📌 sabit" Style="{StaticResource Hint}" Margin="8,0" VerticalAlignment="Center"
+                                       Visibility="{Binding IsAmountPinned, Converter={StaticResource BoolToVisibility}}" />
+
+                            <TextBlock Grid.Row="2" Text="İskontolu fiyat (KDV dahil)" VerticalAlignment="Center" />
+                            <TextBox Grid.Row="2" Grid.Column="1" Margin="0,3" DataContext="{Binding DiscountedPrice}" Style="{StaticResource NumericBox}" />
+                            <TextBlock Grid.Row="2" Grid.Column="2" Text="📌 sabit" Style="{StaticResource Hint}" Margin="8,0" VerticalAlignment="Center"
+                                       Visibility="{Binding IsPricePinned, Converter={StaticResource BoolToVisibility}}" />
+
+                            <StackPanel Grid.Row="3" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,6,0,0">
+                                <Button Content="İskontoyu kaldır" Command="{Binding ClearCommand}" Style="{StaticResource ToolbarButton}" />
+                                <TextBlock Text="Hangi alana yazarsanız o sabitlenir; fiyat değişince diğer ikisi yeniden hesaplanır."
+                                           Style="{StaticResource Hint}" Width="260" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Marj analizi (bölüm 16) -->
+                        <TextBlock Text="Marj analizi (iskonto sonrası)" Style="{StaticResource SectionTitle}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="210" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Efektif marj" Margin="0,3" />
+                            <TextBlock Grid.Column="1" Text="{Binding EffectiveMarginText}" FontWeight="Bold" Margin="0,3"
+                                       Foreground="{Binding MarginLevel, Converter={StaticResource MarginLevelToBrush}}" />
+                            <TextBlock Grid.Row="1" Text="Kâr (kart başına)" Margin="0,3" />
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding UnitProfitText}" Margin="0,3" />
+                            <TextBlock Grid.Row="2" Text="Kâr (sipariş)" Margin="0,3" />
+                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding OrderProfitText}" Margin="0,3" />
+                            <TextBlock Grid.Row="3" Text="Başabaş fiyat (KDV dahil)" Margin="0,3" />
+                            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding BreakEvenText}" Margin="0,3" />
+                            <TextBlock Grid.Row="4" Text="Taban fiyat (KDV dahil)" Margin="0,3" />
+                            <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding MinimumMarginPriceText}" Margin="0,3" />
+                        </Grid>
+                    </StackPanel>
+                </WrapPanel>
+
+                <!-- Hesap adımları -->
+                <TextBlock Text="Hesap" Style="{StaticResource SectionTitle}" />
+                <ItemsControl ItemsSource="{Binding Results}" MaxWidth="760" HorizontalAlignment="Left">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type pres:ResultRow}">
+                            <Grid x:Name="Row" Margin="0,1">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="320" />
+                                    <ColumnDefinition Width="140" />
+                                    <ColumnDefinition Width="110" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="Label" Text="{Binding Label}" VerticalAlignment="Center" />
+                                <Border x:Name="ValueBox" Grid.Column="1" Style="{StaticResource CalculatedValue}">
+                                    <TextBlock x:Name="ValueText" Text="{Binding Value}" TextAlignment="Right" />
+                                </Border>
+                                <TextBlock Grid.Column="2" Text="{Binding Unit}" Style="{StaticResource Hint}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="3" Text="{Binding Tag}" Style="{StaticResource Hint}" FontStyle="Italic" VerticalAlignment="Center" />
+                            </Grid>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Emphasis}" Value="True">
+                                    <Setter TargetName="Label" Property="FontWeight" Value="SemiBold" />
+                                    <Setter TargetName="ValueText" Property="FontWeight" Value="Bold" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsSectionHeader}" Value="True">
+                                    <Setter TargetName="Row" Property="Background" Value="{StaticResource SectionBackground}" />
+                                    <Setter TargetName="Row" Property="Margin" Value="0,10,0,2" />
+                                    <Setter TargetName="Label" Property="FontWeight" Value="Bold" />
+                                    <Setter TargetName="Label" Property="Margin" Value="6,3" />
+                                    <Setter TargetName="ValueBox" Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

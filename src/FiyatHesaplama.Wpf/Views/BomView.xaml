@@ -1,0 +1,72 @@
+<UserControl x:Class="FiyatHesaplama.Wpf.Views.BomView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:FiyatHesaplama.ViewModels.Bom;assembly=FiyatHesaplama.ViewModels"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:BomPageViewModel}">
+    <DockPanel Margin="12">
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <TextBlock Text="Ürün" VerticalAlignment="Center" Margin="0,0,6,0" />
+            <ComboBox ItemsSource="{Binding Products}" SelectedItem="{Binding SelectedProduct}" DisplayMemberPath="Name"
+                      MinWidth="220" Margin="0,0,12,0" />
+            <Button Content="Satır ekle" Command="{Binding AddLineCommand}" Style="{StaticResource ToolbarButton}" />
+            <Button Content="Satırı sil" Command="{Binding DeleteLineCommand}" Style="{StaticResource ToolbarButton}" />
+            <Button Content="KiCad BOM içe aktar…" Command="{Binding ImportKiCadCommand}" Style="{StaticResource ToolbarButton}" />
+            <CheckBox Content="Yalnızca fiyatsızlar" IsChecked="{Binding OnlyUnpriced}" VerticalAlignment="Center" Margin="12,0,0,0" />
+        </WrapPanel>
+
+        <Border DockPanel.Dock="Top" Style="{StaticResource WarningBanner}" DataContext="{Binding Warning}">
+            <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+        </Border>
+
+        <Border DockPanel.Dock="Bottom" Style="{StaticResource CalculatedValue}" Margin="0,8,0,0">
+            <TextBlock Text="{Binding SummaryText}" FontWeight="SemiBold" />
+        </Border>
+
+        <DataGrid ItemsSource="{Binding VisibleLines}" SelectedItem="{Binding SelectedLine}"
+                  AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                  CanUserSortColumns="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal" FrozenColumnCount="4">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="No" Binding="{Binding Number}" Width="45" />
+                <DataGridTextColumn Header="Ref" Binding="{Binding Ref}" Width="140" />
+                <DataGridTextColumn Header="Value" Binding="{Binding Value}" Width="140" />
+                <DataGridTextColumn Header="Kartta adet" Binding="{Binding QuantityPerBoard}" Width="80" />
+                <DataGridTextColumn Header="Ayak izi" Binding="{Binding Footprint}" Width="220" />
+                <DataGridTextColumn Header="Kılıf" Binding="{Binding Package}" IsReadOnly="True" Width="110" />
+                <DataGridTemplateColumn Header="Eşleşme" Width="80" IsReadOnly="True">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate DataType="{x:Type vm:BomLineViewModel}">
+                            <Border Background="{Binding Status, Converter={StaticResource MatchTypeToBrush}}" Padding="6,2">
+                                <TextBlock Text="{Binding StatusText}" />
+                            </Border>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Birim fiyat" Binding="{Binding UnitPriceText}" IsReadOnly="True" Width="85" />
+                <DataGridTextColumn Header="Kademe" Binding="{Binding TierText}" IsReadOnly="True" Width="80" />
+                <DataGridTextColumn Header="Satır (KDV hariç)" Binding="{Binding LineTotalExclVatText}" IsReadOnly="True" Width="105" />
+                <DataGridTextColumn Header="Satır (KDV dahil)" Binding="{Binding LineTotalInclVatText}" IsReadOnly="True" Width="105" />
+                <DataGridTextColumn Header="Özdisan kodu" Binding="{Binding PartCode}" IsReadOnly="True" Width="110" />
+                <DataGridTextColumn Header="Üretici" Binding="{Binding Manufacturer}" IsReadOnly="True" Width="110" />
+                <DataGridTemplateColumn Header="Parça" Width="130" IsReadOnly="True">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate DataType="{x:Type vm:BomLineViewModel}">
+                            <Grid>
+                                <Button Content="Veritabanına ekle" Padding="6,1"
+                                        Visibility="{Binding CanAddToParts, Converter={StaticResource BoolToVisibility}}"
+                                        Command="{Binding DataContext.AddToPartsCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                        CommandParameter="{Binding}" />
+                                <Button Content="Kaydı aç" Padding="6,1"
+                                        Visibility="{Binding CanOpenPart, Converter={StaticResource BoolToVisibility}}"
+                                        Command="{Binding DataContext.OpenPartCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                        CommandParameter="{Binding}" />
+                            </Grid>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Not" Binding="{Binding Note}" Width="*" MinWidth="120" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</UserControl>

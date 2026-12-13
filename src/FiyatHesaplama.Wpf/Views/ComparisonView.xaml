@@ -1,0 +1,26 @@
+<UserControl x:Class="FiyatHesaplama.Wpf.Views.ComparisonView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel Margin="12">
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="0,0,0,8"
+                   Text="Tüm ürünler, kendi sipariş adetleriyle yan yana. Son sütun yalnızca sipariş toplamlarını toplar." />
+        <!-- Sütunlar ürünlere göre değiştiği için code-behind'da kurulur (ComparisonView.xaml.cs). -->
+        <DataGrid x:Name="Grid" ItemsSource="{Binding Rows}" AutoGenerateColumns="False" IsReadOnly="True"
+                  HeadersVisibility="Column" CanUserSortColumns="False" CanUserReorderColumns="False"
+                  GridLinesVisibility="Horizontal" FrozenColumnCount="2">
+            <DataGrid.RowStyle>
+                <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsSectionHeader}" Value="True">
+                            <Setter Property="Background" Value="{StaticResource SectionBackground}" />
+                            <Setter Property="FontWeight" Value="Bold" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Emphasis}" Value="True">
+                            <Setter Property="FontWeight" Value="SemiBold" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </DataGrid.RowStyle>
+        </DataGrid>
+    </DockPanel>
+</UserControl>

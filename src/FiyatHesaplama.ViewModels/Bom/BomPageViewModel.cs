@@ -1,0 +1,250 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
+using FiyatHesaplama.Core.Bom;
+using FiyatHesaplama.Core.Formatting;
+using FiyatHesaplama.ViewModels.Infrastructure;
+using FiyatHesaplama.ViewModels.Parts;
+using FiyatHesaplama.ViewModels.Services;
+
+namespace FiyatHesaplama.ViewModels.Bom;
+
+public sealed record ProductOption(Guid Id, string Name);
+
+/// <summary>
+/// BOM sayfası (prompt.md bölüm 7): seçili ürünün malzeme satırları, eşleştirme sonucu ve özetler.
+/// Satır düzenlemeleri anında Workspace'e yazılır; ürün ekranı ve karşılaştırma canlı güncellenir.
+/// </summary>
+public sealed partial class BomPageViewModel : PageViewModel
+{
+    private readonly Workspace _workspace;
+    private readonly ProductSelection _selection;
+    private readonly IDialogService _dialogs;
+    private readonly IFilePickerService _files;
+    private readonly IMessenger _messenger;
+
+    public BomPageViewModel(Workspace workspace, ProductSelection selection, IDialogService dialogs,
+        IFilePickerService files, IMessenger messenger) : base("BOM")
+    {
+        _workspace = workspace;
+        _selection = selection;
+        _dialogs = dialogs;
+        _files = files;
+        _messenger = messenger;
+
+        _workspace.Changed += (_, e) => OnWorkspaceChanged(e);
+        _selection.Changed += (_, _) => SelectedProduct = Products.FirstOrDefault(p => p.Id == _selection.ProductId);
+        RebuildProductOptions();
+    }
+
+    public ObservableCollection<ProductOption> Products { get; } = [];
+
+    /// <summary>Tüm satırlar (düzenleme buradan).</summary>
+    public ObservableCollection<BomLineViewModel> Lines { get; } = [];
+
+    /// <summary>Görünen satırlar (filtre uygulanmış).</summary>
+    public ObservableCollection<BomLineViewModel> VisibleLines { get; } = [];
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AddLineCommand), nameof(ImportKiCadCommand))]
+    private ProductOption? _selectedProduct;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(DeleteLineCommand))]
+    private BomLineViewModel? _selectedLine;
+
+    /// <summary>Yalnızca fiyatsız ("Yok") satırları göster.</summary>
+    [ObservableProperty]
+    private bool _onlyUnpriced;
+
+    [ObservableProperty] private string _summaryText = "";
+    [ObservableProperty] private string? _warning;
+
+    partial void OnSelectedProductChanged(ProductOption? value)
+    {
+        if (value is not null) _selection.ProductId = value.Id;
+        LoadLines();
+    }
+
+    partial void OnOnlyUnpricedChanged(bool value) => ApplyFilter();
+
+    // ------------------------------------------------------------------ komutlar
+
+    private bool HasProduct() => SelectedProduct is not null;
+
+    [RelayCommand(CanExecute = nameof(HasProduct))]
+    private void AddLine()
+    {
+        var line = new BomLineViewModel(new BomLine { Number = (Lines.Count + 1).ToString(), QuantityPerBoard = 1 });
+        Attach(line);
+        Lines.Add(line);
+        OnlyUnpriced = false;
+        ApplyFilter();
+        SaveLines();
+        SelectedLine = line;
+    }
+
+    [RelayCommand(CanExecute = nameof(CanDeleteLine))]
+    private void DeleteLine()
+    {
+        var line = SelectedLine!;
+        if (!_dialogs.Confirm("Satırı sil", $"'{line.Ref} {line.Value}' satırı silinsin mi?")) return;
+        Lines.Remove(line);
+        VisibleLines.Remove(line);
+        SaveLines();
+    }
+
+    private bool CanDeleteLine() => SelectedLine is not null;
+
+    /// <summary>KiCad BOM CSV'sini seçili ürüne aktarır (mevcut BOM'un yerine geçer).</summary>
+    [RelayCommand(CanExecute = nameof(HasProduct))]
+    private void ImportKiCad()
+    {
+        var path = _files.OpenFile("KiCad BOM dosyası seç", "KiCad BOM (*.csv)|*.csv|Tüm dosyalar|*.*");
+        if (path is null) return;
+
+        KiCadBomParseResult result;
+        try
+        {
+            result = KiCadBomCsvParser.Parse(File.ReadAllText(path));
+        }
+        catch (IOException ex)
+        {
+            _dialogs.ShowError("BOM okunamadı", ex.Message);
+            return;
+        }
+
+        if (result.Lines.Count == 0)
+        {
+            _dialogs.ShowError("BOM okunamadı", string.Join(Environment.NewLine, result.Warnings));
+            return;
+        }
+
+        var message = $"{result.Lines.Count} satır okundu. '{SelectedProduct!.Name}' ürününün mevcut BOM'u ({Lines.Count} satır) bunlarla değiştirilsin mi?";
+        if (result.Warnings.Count > 0) message += Environment.NewLine + Environment.NewLine + "Uyarılar:" + Environment.NewLine + string.Join(Environment.NewLine, result.Warnings);
+        if (!_dialogs.Confirm("KiCad BOM içe aktar", message)) return;
+
+        _workspace.UpdateProduct(SelectedProduct.Id, p => p with { Bom = result.Lines });
+    }
+
+    /// <summary>Fiyatsız satır için yeni parça kaydı (Value ve Kılıf dolu gelir) → Parça sayfası açılır.</summary>
+    [RelayCommand]
+    private void AddToParts(BomLineViewModel? line)
+    {
+        if (line is null) return;
+        _messenger.Send(new AddPartRequestedMessage(line.Value.Trim(), line.Package));
+        _messenger.Send(new NavigateMessage(typeof(PartsPageViewModel)));
+    }
+
+    [RelayCommand]
+    private void OpenPart(BomLineViewModel? line)
+    {
+        if (line?.PartId is not { } id) return;
+        _messenger.Send(new OpenPartRequestedMessage(id));
+        _messenger.Send(new NavigateMessage(typeof(PartsPageViewModel)));
+    }
+
+    // ------------------------------------------------------------------ senkronizasyon
+
+    private void OnWorkspaceChanged(WorkspaceChangedEventArgs e)
+    {
+        if (e.Kind.HasFlag(WorkspaceChangeKind.ProductList) || e.Kind == WorkspaceChangeKind.All)
+        {
+            RebuildProductOptions();
+            return;
+        }
+
+        var isThisProduct = e.ProductId == SelectedProduct?.Id;
+        if (e.Kind == WorkspaceChangeKind.Product && !isThisProduct) return;
+
+        // Kendi yaptığımız değişiklikte satırları yeniden kurmayız (düzenleme sürüyor olabilir), yalnızca sonuçları yenileriz.
+        if (ReferenceEquals(e.Source, this)) RefreshResults();
+        else LoadLines();
+
+        RefreshProductName();
+    }
+
+    private void RebuildProductOptions()
+    {
+        var selectedId = SelectedProduct?.Id ?? _selection.ProductId;
+        Products.Clear();
+        foreach (var p in _workspace.Products) Products.Add(new ProductOption(p.Id, p.Name));
+        SelectedProduct = Products.FirstOrDefault(p => p.Id == selectedId) ?? Products.FirstOrDefault();
+    }
+
+    private void RefreshProductName()
+    {
+        if (SelectedProduct is null || _workspace.FindProduct(SelectedProduct.Id) is not { } product) return;
+        if (product.Name == SelectedProduct.Name) return;
+        var index = Products.IndexOf(SelectedProduct);
+        var updated = SelectedProduct with { Name = product.Name };
+        Products[index] = updated;
+        SelectedProduct = updated;
+    }
+
+    private void LoadLines()
+    {
+        foreach (var line in Lines) line.Edited -= OnLineEdited;
+        Lines.Clear();
+
+        var product = SelectedProduct is null ? null : _workspace.FindProduct(SelectedProduct.Id);
+        if (product is not null)
+            foreach (var bomLine in product.Bom)
+            {
+                var vm = new BomLineViewModel(bomLine);
+                Attach(vm);
+                Lines.Add(vm);
+            }
+
+        RefreshResults();
+        ApplyFilter();
+    }
+
+    private void Attach(BomLineViewModel line) => line.Edited += OnLineEdited;
+
+    private void OnLineEdited(object? sender, EventArgs e) => SaveLines();
+
+    private void SaveLines()
+    {
+        if (SelectedProduct is null) return;
+        var bom = Lines.Select(l => l.ToBomLine()).ToList();
+        _workspace.UpdateProduct(SelectedProduct.Id, p => p with { Bom = bom }, this);
+    }
+
+    /// <summary>Eşleştirme sonuçlarını (durum, fiyat, toplamlar) satırlara ve özete uygular.</summary>
+    private void RefreshResults()
+    {
+        var product = SelectedProduct is null ? null : _workspace.FindProduct(SelectedProduct.Id);
+        if (product is null)
+        {
+            SummaryText = "";
+            Warning = null;
+            return;
+        }
+
+        var pricing = _workspace.Price(product);
+        var byId = pricing.Bom.Lines.ToDictionary(r => r.Line.Id);
+        foreach (var line in Lines)
+            if (byId.TryGetValue(line.Id, out var result)) line.ApplyResult(result);
+
+        var s = pricing.Bom.Summary;
+        SummaryText = $"Tam {TrFormat.Money(s.ExactTotal)} · Yaklaşık {TrFormat.Money(s.ApproximateTotal)} · " +
+                      $"Tahmini {TrFormat.Money(s.EstimatedTotal)} · Fiyatlanan toplam {TrFormat.Money(s.PricedTotal)} TRY/kart (KDV hariç)";
+        Warning = s.UnpricedCount > 0 ? $"{s.UnpricedCount} satır fiyatsız (\"Yok\"), maliyet eksik olabilir." : null;
+
+        if (_workspace.Catalog.DuplicateKeys.Count > 0)
+            Warning = (Warning is null ? "" : Warning + " ") +
+                      $"Parça veritabanında tekrar eden anahtar: {string.Join(", ", _workspace.Catalog.DuplicateKeys)}.";
+
+        // Filtre burada yeniden uygulanmaz: satır düzenlenirken koleksiyonu sıfırlamak DataGrid düzenlemesini bozar.
+        // "Yalnızca fiyatsızlar" görünümü, kutucuk değişince yenilenir.
+    }
+
+    private void ApplyFilter()
+    {
+        VisibleLines.Clear();
+        foreach (var line in Lines.Where(l => !OnlyUnpriced || l.Status == PartMatchType.None))
+            VisibleLines.Add(line);
+    }
+}
