@@ -235,6 +235,11 @@ internal static class SchemaMigrator
         ALTER TABLE parts ADD COLUMN supplier_prices TEXT NOT NULL DEFAULT '';
         ALTER TABLE parts ADD COLUMN cost_supplier TEXT NULL;
         """,
+
+        // 10: Maliyetsiz BOM satırı (test noktası, montaj deliği…).
+        """
+        ALTER TABLE bom_lines ADD COLUMN is_cost_free INTEGER NOT NULL DEFAULT 0;
+        """,
     ];
 
     public static int LatestVersion => Migrations.Length;

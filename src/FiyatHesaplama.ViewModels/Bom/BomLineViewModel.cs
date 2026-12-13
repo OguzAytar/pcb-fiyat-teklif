@@ -32,6 +32,14 @@ public sealed partial class BomLineViewModel : ObservableObject
     [ObservableProperty] private int _quantityPerBoard;
     [ObservableProperty] private string _note = "";
 
+    /// <summary>Maliyetsiz satır (test noktası, montaj deliği…): maliyete, ihtiyaca ve stoka girmez.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanAddToParts))]
+    private bool _isCostFree;
+
+    /// <summary>Kullanıcı "Maliyetsiz" işaretini değiştirdi (sayfa aynı kılıftakileri de sorabilir). Yüklemede tetiklenmez.</summary>
+    public event EventHandler? CostFreeToggled;
+
     // --- hesaplanan ---
     [ObservableProperty] private string _package = "";
     [ObservableProperty] private PartMatchType _status = PartMatchType.None;
@@ -63,7 +71,7 @@ public sealed partial class BomLineViewModel : ObservableObject
     private Guid? _partId;
 
     /// <summary>Kayıt yok: "Parça veritabanına ekle" (Value ve Kılıf otomatik dolar).</summary>
-    public bool CanAddToParts => PartId is null;
+    public bool CanAddToParts => PartId is null && !IsCostFree;
 
     /// <summary>Kayıt var ama fiyatsız/türsüz olabilir: "Parça kaydını aç".</summary>
     public bool CanOpenPart => PartId is not null;
@@ -78,6 +86,7 @@ public sealed partial class BomLineViewModel : ObservableObject
         QuantityPerBoard = QuantityPerBoard,
         Note = Note,
         SubstitutePartId = SubstitutePartId,
+        IsCostFree = IsCostFree,
     };
 
     public void Load(BomLine line)
@@ -92,6 +101,7 @@ public sealed partial class BomLineViewModel : ObservableObject
             QuantityPerBoard = line.QuantityPerBoard;
             Note = line.Note;
             SubstitutePartId = line.SubstitutePartId;
+            IsCostFree = line.IsCostFree;
         }
         finally
         {
@@ -119,8 +129,9 @@ public sealed partial class BomLineViewModel : ObservableObject
             { Tier: { } t } => $"{t.MinQuantity}+",
             _ => "",
         };
-        LineTotalExclVatText = r.Status == PartMatchType.None ? "" : TrFormat.Money(r.LineTotalExclVat);
-        LineTotalInclVatText = r.Status == PartMatchType.None ? "" : TrFormat.Money(r.LineTotalInclVat);
+        var noTotal = r.Status is PartMatchType.None or PartMatchType.NotCosted;
+        LineTotalExclVatText = noTotal ? "" : TrFormat.Money(r.LineTotalExclVat);
+        LineTotalInclVatText = noTotal ? "" : TrFormat.Money(r.LineTotalInclVat);
     }
 
     /// <summary>Eşleşen parçanın fiyatı yaş eşiğinden eski (saat simgesi, bölüm 18). Sayfa ayarlar.</summary>
@@ -137,6 +148,13 @@ public sealed partial class BomLineViewModel : ObservableObject
     partial void OnFootprintChanged(string value) => RaiseKeyEdited();
     partial void OnQuantityPerBoardChanged(int value) => RaiseEdited();
     partial void OnNoteChanged(string value) => RaiseEdited();
+
+    partial void OnIsCostFreeChanged(bool value)
+    {
+        if (_isLoading) return;
+        CostFreeToggled?.Invoke(this, EventArgs.Empty);
+        RaiseEdited();
+    }
 
     /// <summary>Parça anahtarı değişti: eski parçanın alternatif onayı artık bu satıra ait değil.</summary>
     private void RaiseKeyEdited()

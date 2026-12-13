@@ -90,6 +90,7 @@ public static class MaterialRequirementService
         {
             foreach (var line in demand.Product.Bom)
             {
+                if (line.IsCostFree) continue;   // test noktası, montaj deliği: alınmaz, stoktan düşülmez
                 var quantity = line.QuantityPerBoard * demand.Boards;
                 // Onaylı alternatif (teklif ya da ürün düzeyinde) varsa ihtiyaç ve stok o parçadan düşer.
                 var part = catalog.Resolve(line, demand.Substitutions).Effective;

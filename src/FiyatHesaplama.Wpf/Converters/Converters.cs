@@ -42,6 +42,7 @@ public sealed class MatchTypeToBrushConverter : IValueConverter
         PartMatchType.Approximate => Palette.Approximate,
         PartMatchType.Estimated => Palette.Estimated,
         PartMatchType.None => Palette.None,
+        PartMatchType.NotCosted => Palette.Muted,   // Maliyetsiz: gri
         _ => Brushes.Transparent,
     };
 

@@ -24,6 +24,12 @@ public sealed record BomLine
     public string Note { get; init; } = "";
 
     /// <summary>
+    /// Maliyetsiz satır (test noktası, montaj deliği…): parça aranmaz, maliyete ve malzeme ihtiyacına girmez, "fiyatsız" sayılmaz.
+    /// KiCad'dan yeniden içe aktarmada aynı Değer + Kılıf'lı satıra taşınır (<see cref="BomSubstitutes.CarryOver"/>).
+    /// </summary>
+    public bool IsCostFree { get; init; }
+
+    /// <summary>
     /// Bu üründe kalıcı olarak onaylanmış alternatif parça (ör. MAX3485ESA+ yerine MAX3485ESA). Doluysa maliyet,
     /// malzeme ihtiyacı ve stok bu parçayla hesaplanır. Parça silinmişse yok sayılır, ana parça kullanılır.
     /// </summary>
@@ -201,6 +207,12 @@ public static class BomMatcher
             var resolved = catalog.Resolve(line, quoteSubstitutions);
             var part = resolved.Effective;
 
+            if (line.IsCostFree)
+            {
+                results.Add(new BomLineResult(line, resolved.Package, resolved.Key, part, PartMatchType.NotCosted, null, 0m, 0m));
+                continue;
+            }
+
             // Eşleşen kayıt bulunup fiyatı ve türü doluysa satırın türü kayıttakini alır; aksi hâlde "Yok".
             // Excel: IF(Q="", "Yok", IF(OR(INDEX(tür)="", INDEX(fiyat)=""), "Yok", INDEX(tür)))
             if (part is null || !part.HasPrice || part.MatchType == PartMatchType.None)
@@ -227,7 +239,7 @@ public static class BomMatcher
     }
 }
 
-/// <summary>BOM yenilenirken (KiCad, yeni revizyon, Excel) ürün düzeyindeki alternatif onaylarını korur.</summary>
+/// <summary>BOM yenilenirken (KiCad, yeni revizyon, Excel) ürün düzeyindeki alternatif onaylarını ve "maliyetsiz" işaretlerini korur.</summary>
 public static class BomSubstitutes
 {
     /// <summary>
@@ -241,8 +253,11 @@ public static class BomSubstitutes
             .Where(l => l.SubstitutePartId is not null)
             .GroupBy(KeyOf, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First().SubstitutePartId, StringComparer.OrdinalIgnoreCase);
+        // "Maliyetsiz" işareti de taşınır: yeni revizyonda test noktalarını yeniden işaretlemek gerekmesin.
+        var costFree = oldLines.Where(l => l.IsCostFree).Select(KeyOf).ToHashSet(StringComparer.OrdinalIgnoreCase);
         return newLines
             .Select(l => l.SubstitutePartId is null && chosen.TryGetValue(KeyOf(l), out var id) ? l with { SubstitutePartId = id } : l)
+            .Select(l => !l.IsCostFree && costFree.Contains(KeyOf(l)) ? l with { IsCostFree = true } : l)
             .ToList();
     }
 }

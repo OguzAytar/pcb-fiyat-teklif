@@ -51,7 +51,8 @@ public sealed partial class PartsPageViewModel : PageViewModel,
     public IReadOnlyList<MatchFilterOption> MatchFilters { get; } =
     [
         new("Tümü", null),
-        .. Enum.GetValues<PartMatchType>().Select(t => new MatchFilterOption(BomLineViewModel.StatusName(t), t)),
+        .. Enum.GetValues<PartMatchType>().Where(t => t != PartMatchType.NotCosted)   // yalnızca BOM satırı durumu
+            .Select(t => new MatchFilterOption(BomLineViewModel.StatusName(t), t)),
     ];
 
     [ObservableProperty] private string _searchText = "";

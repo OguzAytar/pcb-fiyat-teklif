@@ -129,6 +129,7 @@ public sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspaceSt
                 QuantityPerBoard = ReadInt(r, "quantity_per_board"),
                 Note = ReadString(r, "note"),
                 SubstitutePartId = ReadNullableGuid(r, "substitute_part_id"),
+                IsCostFree = ReadInt(r, "is_cost_free") != 0,
             });
         }
         return result;
@@ -263,12 +264,13 @@ public sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspaceSt
             var l = p.Bom[n];
             Exec(c, tx,
                 """
-                INSERT INTO bom_lines (id, product_id, sort_order, number, ref, value, footprint, quantity_per_board, note, substitute_part_id)
-                VALUES ($id, $product, $sort, $number, $ref, $value, $footprint, $qty, $note, $substitute)
+                INSERT INTO bom_lines (id, product_id, sort_order, number, ref, value, footprint, quantity_per_board, note, substitute_part_id, is_cost_free)
+                VALUES ($id, $product, $sort, $number, $ref, $value, $footprint, $qty, $note, $substitute, $costFree)
                 """,
                 ("$id", l.Id.ToString()), ("$product", p.Id.ToString()), ("$sort", n), ("$number", l.Number),
                 ("$ref", l.Ref), ("$value", l.Value), ("$footprint", l.Footprint),
-                ("$qty", l.QuantityPerBoard), ("$note", l.Note), ("$substitute", l.SubstitutePartId?.ToString()));
+                ("$qty", l.QuantityPerBoard), ("$note", l.Note), ("$substitute", l.SubstitutePartId?.ToString()),
+                ("$costFree", l.IsCostFree ? 1 : 0));
         }
     }
 

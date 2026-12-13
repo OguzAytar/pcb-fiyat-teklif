@@ -14,6 +14,12 @@ public enum PartMatchType
 
     /// <summary>"Yok": BOM satırında kayıt bulunamadı veya fiyatı boş. Parça kaydında "tür belirtilmemiş" demektir; o parçayı kullanan satırlar da "Yok" olur (Excel ile aynı).</summary>
     None,
+
+    /// <summary>
+    /// "Maliyetsiz": BOM satırı bilerek maliyet dışı (test noktası, montaj deliği, fiducial…). Parça kaydı aranmaz,
+    /// maliyete, fiyatsız sayısına, malzeme ihtiyacına ve stok düşümüne girmez. Yalnızca BOM satırları için; parça kaydı türü değildir.
+    /// </summary>
+    NotCosted,
 }
 
 public static class PartMatchTypes
@@ -24,6 +30,7 @@ public static class PartMatchTypes
         PartMatchType.Exact => "Tam",
         PartMatchType.Approximate => "Yaklaşık",
         PartMatchType.Estimated => "Tahmini",
+        PartMatchType.NotCosted => "Maliyetsiz",
         _ => "Yok",
     };
 }

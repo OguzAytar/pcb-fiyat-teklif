@@ -14,6 +14,8 @@
             <Button Content="Satır ekle" Command="{Binding AddLineCommand}" Style="{StaticResource ToolbarButton}" />
             <Button Content="Satırı sil" Command="{Binding DeleteLineCommand}" Style="{StaticResource ToolbarButton}" />
             <Button Content="KiCad BOM içe aktar…" Command="{Binding ImportKiCadCommand}" Style="{StaticResource ToolbarButton}" />
+            <Button Content="Test noktası / montaj deliği bul" Command="{Binding FindCostFreeCommand}" Style="{StaticResource ToolbarButton}"
+                    ToolTip="TestPoint, MountingHole ve Fiducial ayak izli satırları bulur ve onayla maliyetsiz yapar." />
             <CheckBox Content="Yalnızca fiyatsızlar" IsChecked="{Binding OnlyUnpriced}" VerticalAlignment="Center" Margin="12,0,0,0" />
         </WrapPanel>
 
@@ -94,6 +96,19 @@
                 <DataGridTextColumn Header="Kartta adet" Binding="{Binding QuantityPerBoard}" Width="80" />
                 <DataGridTextColumn Header="Ayak izi" Binding="{Binding Footprint}" Width="220" />
                 <DataGridTextColumn Header="Kılıf" Binding="{Binding Package}" IsReadOnly="True" Width="110" />
+                <DataGridTemplateColumn Header="Maliyetsiz" Width="88" MinWidth="88" SortMemberPath="IsCostFree">
+                    <DataGridTemplateColumn.HeaderStyle>
+                        <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+                            <Setter Property="ToolTip" Value="Test noktası, montaj deliği gibi mali değeri olmayan satır: maliyete, fiyatsız uyarılarına, malzeme ihtiyacına ve stoka girmez." />
+                        </Style>
+                    </DataGridTemplateColumn.HeaderStyle>
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate DataType="{x:Type vm:BomLineViewModel}">
+                            <CheckBox IsChecked="{Binding IsCostFree, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center"
+                                      AutomationProperties.Name="Maliyetsiz" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
                 <DataGridTemplateColumn Header="Eşleşme" Width="80" IsReadOnly="True">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate DataType="{x:Type vm:BomLineViewModel}">

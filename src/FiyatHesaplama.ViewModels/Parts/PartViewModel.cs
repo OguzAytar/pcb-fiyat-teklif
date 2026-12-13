@@ -101,7 +101,8 @@ public sealed partial class PartViewModel : ObservableObject
         ? t + "\nDüzeltilene kadar satır kaydedilmez."
         : null;
 
-    public static IReadOnlyList<PartMatchType> MatchTypes { get; } = Enum.GetValues<PartMatchType>();
+    /// <summary>Parça kaydı türleri ("Maliyetsiz" yalnızca BOM satırı durumudur, kayıtta seçilmez).</summary>
+    public static IReadOnlyList<PartMatchType> MatchTypes { get; } = [.. Enum.GetValues<PartMatchType>().Where(t => t != PartMatchType.NotCosted)];
 
     public void Load(Part part)
     {

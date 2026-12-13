@@ -50,7 +50,7 @@ public sealed partial class BomPageViewModel : PageViewModel, IRecipient<OpenBom
     public ObservableCollection<BomLineViewModel> VisibleLines { get; } = [];
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(AddLineCommand), nameof(ImportKiCadCommand))]
+    [NotifyCanExecuteChangedFor(nameof(AddLineCommand), nameof(ImportKiCadCommand), nameof(FindCostFreeCommand))]
     private ProductOption? _selectedProduct;
 
     [ObservableProperty]
@@ -163,11 +163,26 @@ public sealed partial class BomPageViewModel : PageViewModel, IRecipient<OpenBom
     {
         if (_workspace.FindProduct(productId) is not { } product) return;
         var summary = BomImportSummary.From(_workspace.Price(product).Bom);
-        var head = $"{product.Name}: {summary.LineCount} BOM satırı, {summary.PricedLineCount} tanesi fiyatlı.";
+
+        // Önce test noktası / montaj deliği önerisi: işaretlenirse eksik parça listesinden de düşerler.
+        if (summary.CostFreeSuggestions.Count > 0)
+        {
+            if (_dialogs.Confirm("BOM içe aktarıldı: maliyetsiz satırlar",
+                    $"{product.Name}: {summary.CostFreeSuggestions.Count} satır test noktası, montaj deliği ya da fiducial gibi görünüyor:\n" +
+                    Bullets(summary.CostFreeSuggestions.Select(l => $"{l.Ref} · {l.Value} | {PartKey.PackageFromFootprint(l.Footprint)}")) +
+                    "\n\nBunlar 'maliyetsiz' sayılsın mı? Maliyete, fiyatsız uyarılarına, malzeme ihtiyacına ve stoka girmezler. " +
+                    "BOM tablosundaki 'Maliyetsiz' kutusundan istediğiniz zaman değiştirebilirsiniz."))
+                MarkCostFree(product.Id, summary.CostFreeSuggestions.Select(l => l.Id));
+            product = _workspace.FindProduct(product.Id)!;
+            summary = BomImportSummary.From(_workspace.Price(product).Bom) with { CostFreeSuggestions = [] };   // bir kez sorulur
+        }
+
+        var head = $"{product.Name}: {summary.LineCount} BOM satırı, {summary.PricedLineCount} tanesi fiyatlı"
+                   + (summary.CostFreeLineCount > 0 ? $", {summary.CostFreeLineCount} tanesi maliyetsiz." : ".");
 
         if (summary.IsComplete)
         {
-            _dialogs.ShowInfo("BOM içe aktarıldı", head + "\n\nTüm satırlar Parça Veritabanı'yla eşleşti ve fiyatlı.");
+            _dialogs.ShowInfo("BOM içe aktarıldı", head + "\n\nDiğer tüm satırlar Parça Veritabanı'yla eşleşti ve fiyatlı.");
             return;
         }
 
@@ -192,12 +207,76 @@ public sealed partial class BomPageViewModel : PageViewModel, IRecipient<OpenBom
         }
 
         OnlyUnpriced = true;   // eksikler önde: fiyat girildikçe listeden düşerler
+    }
 
-        static string Bullets(IEnumerable<string> items)
+    private static string Bullets(IEnumerable<string> items)
+    {
+        var list = items.ToList();
+        var shown = string.Join("\n", list.Take(15).Select(s => "• " + s));
+        return list.Count > 15 ? shown + $"\n… ve {list.Count - 15} tane daha" : shown;
+    }
+
+    // ------------------------------------------------------------------ maliyetsiz satırlar
+
+    /// <summary>Ürünün verilen satırlarını maliyetsiz yapar (tek kayıt; sayfa Changed ile tazelenir).</summary>
+    private void MarkCostFree(Guid productId, IEnumerable<Guid> lineIds)
+    {
+        var ids = lineIds.ToHashSet();
+        _workspace.UpdateProduct(productId, p => p with
         {
-            var list = items.ToList();
-            var shown = string.Join("\n", list.Take(15).Select(s => "• " + s));
-            return list.Count > 15 ? shown + $"\n… ve {list.Count - 15} tane daha" : shown;
+            Bom = p.Bom.Select(l => ids.Contains(l.Id) ? l with { IsCostFree = true } : l).ToList(),
+        });
+    }
+
+    /// <summary>
+    /// Mevcut BOM'da test noktası / montaj deliği / fiducial gibi görünen, henüz işaretlenmemiş satırları bulur ve onayla
+    /// maliyetsiz yapar (daha önce içe aktarılmış ürünler için).
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(HasProduct))]
+    private void FindCostFree()
+    {
+        if (SelectedProduct is null || _workspace.FindProduct(SelectedProduct.Id) is not { } product) return;
+        var suggestions = CostFreeLines.Suggestions(product.Bom);
+        if (suggestions.Count == 0)
+        {
+            _dialogs.ShowInfo("Maliyetsiz satırlar",
+                "Test noktası, montaj deliği ya da fiducial ayak izli işaretlenmemiş satır bulunamadı. " +
+                "Başka satırları tablodaki 'Maliyetsiz' kutusuyla işaretleyebilirsiniz.");
+            return;
+        }
+        if (_dialogs.Confirm("Maliyetsiz satırlar",
+                $"{suggestions.Count} satır test noktası, montaj deliği ya da fiducial gibi görünüyor:\n" +
+                Bullets(suggestions.Select(l => $"{l.Ref} · {l.Value} | {PartKey.PackageFromFootprint(l.Footprint)}")) +
+                "\n\nBunlar maliyetsiz sayılsın mı? Maliyete, fiyatsız uyarılarına, malzeme ihtiyacına ve stoka girmezler."))
+            MarkCostFree(product.Id, suggestions.Select(l => l.Id));
+    }
+
+    private bool _isBulkCostFree;
+
+    /// <summary>
+    /// Bir satır elle işaretlendiğinde (ya da kaldırıldığında) bu üründe aynı kılıflı başka satırlar varsa onlar da sorulur:
+    /// test noktaları genelde aynı kılıfı paylaşır (TestPoint_Pad). Kayıt, satırın kendi Edited olayıyla tek seferde yapılır.
+    /// </summary>
+    private void OnLineCostFreeToggled(object? sender, EventArgs e)
+    {
+        if (_isBulkCostFree || sender is not BomLineViewModel line || line.Package.Length == 0) return;
+        var others = Lines.Where(l => l != line && l.IsCostFree != line.IsCostFree
+                                      && string.Equals(l.Package, line.Package, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (others.Count == 0) return;
+
+        var verb = line.IsCostFree ? "maliyetsiz sayılsın" : "yeniden maliyete girsin";
+        if (!_dialogs.Confirm("Aynı kılıftaki satırlar",
+                $"Bu üründe aynı kılıflı ({line.Package}) {others.Count} satır daha var:\n" +
+                Bullets(others.Select(l => $"{l.Ref} · {l.Value}")) + $"\n\nOnlar da {verb} mı?")) return;
+
+        _isBulkCostFree = true;
+        try
+        {
+            foreach (var other in others) other.IsCostFree = line.IsCostFree;
+        }
+        finally
+        {
+            _isBulkCostFree = false;
         }
     }
 
@@ -288,7 +367,11 @@ public sealed partial class BomPageViewModel : PageViewModel, IRecipient<OpenBom
 
     private void LoadLines()
     {
-        foreach (var line in Lines) line.Edited -= OnLineEdited;
+        foreach (var line in Lines)
+        {
+            line.Edited -= OnLineEdited;
+            line.CostFreeToggled -= OnLineCostFreeToggled;
+        }
         Lines.Clear();
 
         var product = SelectedProduct is null ? null : _workspace.FindProduct(SelectedProduct.Id);
@@ -304,9 +387,17 @@ public sealed partial class BomPageViewModel : PageViewModel, IRecipient<OpenBom
         ApplyFilter();
     }
 
-    private void Attach(BomLineViewModel line) => line.Edited += OnLineEdited;
+    private void Attach(BomLineViewModel line)
+    {
+        line.Edited += OnLineEdited;
+        line.CostFreeToggled += OnLineCostFreeToggled;
+    }
 
-    private void OnLineEdited(object? sender, EventArgs e) => SaveLines();
+    /// <summary>Toplu işaretlemede her satır ayrı kaydedilmez; tetikleyen satırın kaydı hepsini yazar.</summary>
+    private void OnLineEdited(object? sender, EventArgs e)
+    {
+        if (!_isBulkCostFree) SaveLines();
+    }
 
     private void SaveLines()
     {
