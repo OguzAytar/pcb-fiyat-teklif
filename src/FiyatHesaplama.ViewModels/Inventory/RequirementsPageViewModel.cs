@@ -267,7 +267,7 @@ public sealed partial class RequirementsPageViewModel : PageViewModel
     {
         var keepId = SelectedProduct?.Id;
         ProductOptions.Clear();
-        foreach (var p in _workspace.Products) ProductOptions.Add(new ProductOption(p.Id, p.Name));
+        foreach (var p in _workspace.ActiveProducts) ProductOptions.Add(new ProductOption(p.Id, p.Name));
         _suppressRecalculate = true;   // çağıran zaten yeniden hesaplar
         SelectedProduct = ProductOptions.FirstOrDefault(o => o.Id == keepId) ?? ProductOptions.FirstOrDefault();
         _suppressRecalculate = false;

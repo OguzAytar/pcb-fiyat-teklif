@@ -49,6 +49,9 @@ public sealed class Workspace(IWorkspaceStore store, IPersistenceScheduler persi
     /// <summary>Sıralı ürün listesi.</summary>
     public IReadOnlyList<Product> Products => _products;
 
+    /// <summary>Arşivlenmemiş ürünler: seçim listeleri, karşılaştırma ve kur etkisi bunları kullanır (bölüm 19).</summary>
+    public IReadOnlyList<Product> ActiveProducts => _products.Where(p => !p.IsArchived).ToList();
+
     public IReadOnlyList<Part> Parts => _parts;
 
     public PartCatalog Catalog { get; private set; } = new([]);
@@ -171,6 +174,21 @@ public sealed class Workspace(IWorkspaceStore store, IPersistenceScheduler persi
         RebuildUsage();
         Raise(WorkspaceChangeKind.ProductList, copy.Id);
         return copy;
+    }
+
+    /// <summary>
+    /// Ürünü arşivler ya da arşivden çıkarır. Liste üyeliği değiştiği için ProductList olayı yayınlanır;
+    /// ürün silinmediğinden onu kullanan teklifler etkilenmez.
+    /// </summary>
+    public void SetArchived(Guid id, bool archived)
+    {
+        var index = _products.FindIndex(p => p.Id == id);
+        if (index < 0 || _products[index].IsArchived == archived) return;
+
+        var updated = _products[index] with { IsArchived = archived };
+        _products[index] = updated;
+        persistence.Schedule($"product:{id}", () => store.SaveProduct(updated));
+        Raise(WorkspaceChangeKind.ProductList, id);
     }
 
     public void DeleteProduct(Guid id)

@@ -52,7 +52,7 @@ public sealed partial class ComparisonPageViewModel : PageViewModel
     [RelayCommand(CanExecute = nameof(CanExport))]
     private void ExportPdf() => _exports!.ProductsPdf(AllPricings(), "Tüm ürünler");
 
-    private List<ProductPricing> AllPricings() => _workspace.Products.Select(p => _workspace.Price(p)).ToList();
+    private List<ProductPricing> AllPricings() => _workspace.ActiveProducts.Select(p => _workspace.Price(p)).ToList();
 
     partial void OnColumnsChanged(IReadOnlyList<string> value)
     {

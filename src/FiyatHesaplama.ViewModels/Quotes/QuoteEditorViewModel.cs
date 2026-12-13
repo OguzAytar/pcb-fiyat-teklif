@@ -342,7 +342,7 @@ public sealed partial class QuoteEditorViewModel : ObservableObject, IDisposable
     {
         var selectedId = ProductToAdd?.Id;
         ProductOptions.Clear();
-        foreach (var p in _workspace.Products) ProductOptions.Add(new ProductOption(p.Id, p.Name));
+        foreach (var p in _workspace.ActiveProducts) ProductOptions.Add(new ProductOption(p.Id, p.Name));
         ProductToAdd = ProductOptions.FirstOrDefault(o => o.Id == selectedId) ?? ProductOptions.FirstOrDefault();
     }
 

@@ -35,7 +35,7 @@ public static class WorkspaceMerge
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.CurrentCultureIgnoreCase);
         var products = imported.Products
             .Select(p => existingProducts.TryGetValue(p.Name.Trim(), out var old)
-                ? p with { Id = old.Id, Revision = p.Revision.Length > 0 ? p.Revision : old.Revision }
+                ? p with { Id = old.Id, Revision = p.Revision.Length > 0 ? p.Revision : old.Revision, IsArchived = old.IsArchived }
                 : p)
             .ToList();
 

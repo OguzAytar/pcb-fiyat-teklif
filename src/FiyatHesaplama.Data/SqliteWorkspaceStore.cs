@@ -86,6 +86,7 @@ public sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspaceSt
                 Id = id,
                 SortOrder = ReadInt(r, "sort_order"),
                 Revision = ReadString(r, "revision"),
+                IsArchived = ReadInt(r, "is_archived") != 0,
                 Inputs = new ProductInputs
                 {
                     Name = ReadString(r, "name"),
@@ -219,9 +220,9 @@ public sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspaceSt
             """
             INSERT OR REPLACE INTO products (id, sort_order, name, revision, margin, quantity, pcb_unit_price_usd,
                 pcb_fixed_cost, pcb_shipping, assembly_per_board, test_per_board, unmatched_estimate,
-                packaging_per_board, material_shipping_manual, discount_mode, discount_value)
+                packaging_per_board, material_shipping_manual, discount_mode, discount_value, is_archived)
             VALUES ($id, $sort, $name, $rev, $margin, $qty, $pcbUsd, $pcbFixed, $pcbShip, $assembly, $test,
-                $unmatched, $packaging, $manualShip, $discMode, $discValue)
+                $unmatched, $packaging, $manualShip, $discMode, $discValue, $archived)
             """,
             ("$id", p.Id.ToString()), ("$sort", p.SortOrder), ("$name", i.Name), ("$rev", p.Revision),
             ("$margin", Decimal(i.Margin)), ("$qty", i.Quantity), ("$pcbUsd", Decimal(i.PcbUnitPriceUsd)),
@@ -229,7 +230,8 @@ public sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspaceSt
             ("$assembly", Decimal(i.AssemblyPerBoard)), ("$test", Decimal(i.TestPerBoard)),
             ("$unmatched", Decimal(i.UnmatchedEstimatePerBoard)), ("$packaging", Decimal(i.PackagingPerBoard)),
             ("$manualShip", NullableDecimal(i.MaterialShippingManual)),
-            ("$discMode", p.Discount.Mode.ToString()), ("$discValue", Decimal(p.Discount.Value)));
+            ("$discMode", p.Discount.Mode.ToString()), ("$discValue", Decimal(p.Discount.Value)),
+            ("$archived", p.IsArchived ? 1 : 0));
 
         // BOM her kayıtta bütün olarak yeniden yazılır (sıra = liste sırası). Küçük listeler için en basit ve güvenli yol.
         Exec(c, tx, "DELETE FROM bom_lines WHERE product_id = $id", ("$id", p.Id.ToString()));

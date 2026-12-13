@@ -140,7 +140,7 @@ public sealed partial class AssumptionsPageViewModel : PageViewModel
             IsFetchingRate = false;
         }
 
-        var impact = RateImpact.Compute(_workspace.Products, _workspace.Catalog, current, fetched.Rate);
+        var impact = RateImpact.Compute(_workspace.ActiveProducts, _workspace.Catalog, current, fetched.Rate);
         var lines = impact.Take(12).Select(r =>
             $"• {r.Product}: {TrFormat.Money(r.OldPriceInclVat)} → {TrFormat.Money(r.NewPriceInclVat)} ({Signed(r.Difference)})");
         var message =

@@ -16,6 +16,7 @@
     <SolidColorBrush x:Key="SectionBackground" Color="#E8EEF7" />
     <SolidColorBrush x:Key="MutedForeground" Color="#666666" />
     <SolidColorBrush x:Key="OkBackground" Color="#D4EDDA" />
+    <SolidColorBrush x:Key="OkForeground" Color="#2E7D32" />
 
     <c:MatchTypeToBrushConverter x:Key="MatchTypeToBrush" />
     <c:MatchTypeToTextConverter x:Key="MatchTypeToText" />

@@ -18,6 +18,8 @@
                 <Button Content="Ekle" Command="{Binding AddCommand}" Style="{StaticResource ToolbarButton}" />
                 <Button Content="Kopyala" Command="{Binding DuplicateCommand}" Style="{StaticResource ToolbarButton}" />
                 <Button Content="Sil" Command="{Binding DeleteCommand}" Style="{StaticResource ToolbarButton}" />
+                <Button Content="{Binding ArchiveButtonText}" Command="{Binding ToggleArchiveCommand}" Style="{StaticResource ToolbarButton}"
+                        ToolTip="Arşivlenen ürün silinmez: listelerde, karşılaştırmada ve teklif satırı seçiminde gizlenir; teklifler etkilenmez." />
                 <Button Content="Excel…" Command="{Binding ExportExcelCommand}" Style="{StaticResource ToolbarButton}"
                         ToolTip="Seçili ürünün raporu: hesap adımları ve BOM (iç kullanım, maliyet içerir)." />
                 <Button Content="PDF…" Command="{Binding ExportPdfCommand}" Style="{StaticResource ToolbarButton}"
@@ -26,14 +28,28 @@
             <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="0,0,0,8"
                        Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}"
                        Text="Henüz ürün yok. 'Ekle' ile yeni ürün oluşturun ya da 'Excel'den İçe Aktar' sekmesinden mevcut çalışma kitabını alın." />
+            <CheckBox DockPanel.Dock="Bottom" IsChecked="{Binding ShowArchived}" Margin="0,8,0,0">
+                <TextBlock><Run Text="Arşivlenenleri göster (" /><Run Text="{Binding ArchivedCount, Mode=OneWay}" /><Run Text=")" /></TextBlock>
+            </CheckBox>
             <ListBox ItemsSource="{Binding Products}" SelectedItem="{Binding SelectedProduct}">
                 <ListBox.ItemTemplate>
                     <DataTemplate DataType="{x:Type vm:ProductListItem}">
                         <StackPanel Margin="2,4">
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsArchived}" Value="True">
+                                            <Setter Property="Opacity" Value="0.55" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="⚠ " Foreground="{StaticResource WarningBorder}"
                                            Visibility="{Binding HasWarning, Converter={StaticResource BoolToVisibility}}" />
                                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                <TextBlock Text=" (arşiv)" Style="{StaticResource Hint}" VerticalAlignment="Center"
+                                           Visibility="{Binding IsArchived, Converter={StaticResource BoolToVisibility}}" />
                             </StackPanel>
                             <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" />
                         </StackPanel>
@@ -132,6 +148,86 @@
                                 </DataGrid>
                                 <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
                                            Text="Kalın satır ürünün kendi adedidir. Fark, kendi adedindeki KDV dahil fiyata göredir. Ürün fiyatı her zaman kendi adediyle hesaplanır." />
+                            </StackPanel>
+                        </Expander>
+
+                        <!-- Senaryo karşılaştır (bölüm 9): iki marj/kur/adet senaryosu yan yana; kaydedilmez. -->
+                        <Expander Header="Senaryo karşılaştır" Margin="0,12,0,0" DataContext="{Binding Scenarios}">
+                            <StackPanel Margin="0,6,0,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="110" />
+                                        <ColumnDefinition Width="110" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Grid.Column="1" Text="Senaryo A" FontWeight="SemiBold" HorizontalAlignment="Right" Margin="0,0,4,2" />
+                                    <TextBlock Grid.Column="2" Text="Senaryo B" FontWeight="SemiBold" HorizontalAlignment="Right" Margin="0,0,4,2" />
+                                    <TextBlock Grid.Row="1" Text="Kâr marjı (%)" VerticalAlignment="Center" />
+                                    <TextBox Grid.Row="1" Grid.Column="1" DataContext="{Binding A.Margin}" Style="{StaticResource GridNumericBox}" />
+                                    <TextBox Grid.Row="1" Grid.Column="2" DataContext="{Binding B.Margin}" Style="{StaticResource GridNumericBox}" />
+                                    <TextBlock Grid.Row="2" Text="USD/TRY kuru" VerticalAlignment="Center" />
+                                    <TextBox Grid.Row="2" Grid.Column="1" DataContext="{Binding A.Rate}" Style="{StaticResource GridNumericBox}" />
+                                    <TextBox Grid.Row="2" Grid.Column="2" DataContext="{Binding B.Rate}" Style="{StaticResource GridNumericBox}" />
+                                    <TextBlock Grid.Row="3" Text="Sipariş adedi" VerticalAlignment="Center" />
+                                    <TextBox Grid.Row="3" Grid.Column="1" DataContext="{Binding A.Quantity}" Style="{StaticResource GridNumericBox}" />
+                                    <TextBox Grid.Row="3" Grid.Column="2" DataContext="{Binding B.Quantity}" Style="{StaticResource GridNumericBox}" />
+                                </Grid>
+
+                                <TextBlock Text="{Binding Error}" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                           Visibility="{Binding Error, Converter={StaticResource EmptyToCollapsed}}" />
+
+                                <DataGrid ItemsSource="{Binding Rows}" AutoGenerateColumns="False" IsReadOnly="True" Margin="0,8,0,0"
+                                          HeadersVisibility="Column" GridLinesVisibility="Horizontal" CellStyle="{StaticResource SoftSelectionCell}">
+                                    <DataGrid.RowStyle>
+                                        <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Emphasis}" Value="True">
+                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </DataGrid.RowStyle>
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Kalem" Binding="{Binding Label}" Width="118" />
+                                        <DataGridTextColumn Header="A" Binding="{Binding A}" Width="70" ElementStyle="{StaticResource MoneyCell}" />
+                                        <DataGridTextColumn Header="B" Binding="{Binding B}" Width="70" ElementStyle="{StaticResource MoneyCell}" />
+                                        <DataGridTemplateColumn Header="B − A" Width="78">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Difference}" HorizontalAlignment="Right" Margin="4,0">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsBetter}" Value="True">
+                                                                        <Setter Property="Foreground" Value="{StaticResource OkForeground}" />
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding IsBetter}" Value="False">
+                                                                        <Setter Property="Foreground" Value="{StaticResource ErrorBrush}" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTextColumn Header="%" Binding="{Binding DifferencePercent}" Width="*" MinWidth="50" ElementStyle="{StaticResource MoneyCell}" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                    <Button Content="Mevcut değerlere dön" Command="{Binding ResetCommand}" Style="{StaticResource ToolbarButton}" />
+                                    <Button Content="B marjını ürüne uygula" Command="{Binding ApplyMarginBCommand}" Style="{StaticResource ToolbarButton}"
+                                            ToolTip="Ürünün kâr marjı B sütunundaki değer olur. Kur genel ayardır; tüm ürünleri etkilediği için buradan uygulanmaz." />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                           Text="Hiçbir şey kaydedilmez. Fiyatlar iskontosuz liste fiyatıdır; adet değişince PCB sabit gideri ve kargolar o adede bölünür." />
                             </StackPanel>
                         </Expander>
                     </StackPanel>

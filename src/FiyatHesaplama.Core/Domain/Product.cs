@@ -33,6 +33,12 @@ public sealed record Product
 
     public IReadOnlyList<BomLine> Bom { get; init; } = [];
 
+    /// <summary>
+    /// Arşivlenmiş (ör. yerine yeni revizyon gelmiş) ürün: listelerde ve seçimlerde gizlenir, silinmez.
+    /// Onu kullanan teklifler çalışmaya devam eder; arşivden her zaman çıkarılabilir (bölüm 19).
+    /// </summary>
+    public bool IsArchived { get; init; }
+
     public string Name => Inputs.Name;
 
     /// <summary>Yeni kimliklerle derin kopya ("Kopyala" komutu). BOM satırları da yeni Id alır.</summary>
@@ -42,6 +48,7 @@ public sealed record Product
         SortOrder = sortOrder,
         Inputs = Inputs with { Name = newName },
         Bom = Bom.Select(l => l with { Id = Guid.NewGuid() }).ToList(),
+        IsArchived = false,                                  // kopya her zaman etkin başlar
     };
 
     /// <summary>

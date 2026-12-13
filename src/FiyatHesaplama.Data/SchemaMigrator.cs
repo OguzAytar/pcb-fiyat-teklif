@@ -193,6 +193,11 @@ internal static class SchemaMigrator
         ALTER TABLE settings ADD COLUMN company_tax TEXT NULL;
         ALTER TABLE settings ADD COLUMN quote_footer TEXT NULL;
         """,
+
+        // 6: Aşama 7 — eski revizyonu arşivleme (bölüm 19).
+        """
+        ALTER TABLE products ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0;
+        """,
     ];
 
     public static int LatestVersion => Migrations.Length;

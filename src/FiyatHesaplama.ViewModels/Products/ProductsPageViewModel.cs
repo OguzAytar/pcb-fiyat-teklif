@@ -19,6 +19,9 @@ public sealed partial class ProductListItem(Guid id) : ObservableObject
     [ObservableProperty] private string _summary = "";
 
     [ObservableProperty] private bool _hasWarning;
+
+    /// <summary>Arşivlenmiş ürün (soluk gösterilir; yalnızca "Arşivlenenleri göster" açıkken listede).</summary>
+    [ObservableProperty] private bool _isArchived;
 }
 
 /// <summary>"Ürünler ve Hesap" sayfası: ürün listesi (ekle / kopyala / sil) ve seçili ürünün editörü.</summary>
@@ -46,8 +49,19 @@ public sealed partial class ProductsPageViewModel : PageViewModel
     public ObservableCollection<ProductListItem> Products { get; } = [];
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(DuplicateCommand), nameof(DeleteCommand), nameof(ExportExcelCommand), nameof(ExportPdfCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DuplicateCommand), nameof(DeleteCommand), nameof(ExportExcelCommand), nameof(ExportPdfCommand), nameof(ToggleArchiveCommand))]
+    [NotifyPropertyChangedFor(nameof(ArchiveButtonText))]
     private ProductListItem? _selectedProduct;
+
+    /// <summary>Arşivlenmiş ürünler de listelensin mi (bölüm 19)?</summary>
+    [ObservableProperty] private bool _showArchived;
+
+    /// <summary>"Arşivlenenleri göster (2)" için.</summary>
+    [ObservableProperty] private int _archivedCount;
+
+    public string ArchiveButtonText => SelectedProduct?.IsArchived == true ? "Arşivden çıkar" : "Arşivle";
+
+    partial void OnShowArchivedChanged(bool value) => RebuildList();
 
     [ObservableProperty]
     private ProductEditorViewModel? _editor;
@@ -89,6 +103,23 @@ public sealed partial class ProductsPageViewModel : PageViewModel
 
     private bool HasSelection() => SelectedProduct is not null;
 
+    /// <summary>
+    /// Arşivle / arşivden çıkar. Arşivlenen ürün silinmez: teklifler onu kullanmaya devam eder,
+    /// yalnızca ürün seçim listelerinde ve karşılaştırmada görünmez.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private void ToggleArchive()
+    {
+        var item = SelectedProduct!;
+        if (!item.IsArchived && !_dialogs.Confirm("Ürünü arşivle",
+                $"'{item.Name}' arşivlensin mi? Ürün silinmez; listelerde, karşılaştırmada ve yeni teklif satırı seçiminde " +
+                "görünmez. Onu kullanan teklifler etkilenmez. 'Arşivlenenleri göster' ile geri getirebilirsiniz.")) return;
+
+        var index = Products.IndexOf(item);
+        _workspace.SetArchived(item.Id, !item.IsArchived);
+        if (!ShowArchived && Products.Count > 0) SelectedProduct = Products[Math.Clamp(index, 0, Products.Count - 1)];
+    }
+
     // ------------------------------------------------------------ dışa aktarma (bölüm 9): seçili ürün
 
     private bool CanExport() => _exports is not null && SelectedProduct is not null;
@@ -124,7 +155,9 @@ public sealed partial class ProductsPageViewModel : PageViewModel
     {
         var selectedId = SelectedProduct?.Id ?? _selection.ProductId;
         Products.Clear();
-        foreach (var p in _workspace.Products) Products.Add(new ProductListItem(p.Id));
+        foreach (var p in _workspace.Products.Where(p => ShowArchived || !p.IsArchived))
+            Products.Add(new ProductListItem(p.Id) { IsArchived = p.IsArchived });
+        ArchivedCount = _workspace.Products.Count(p => p.IsArchived);
         RefreshSummaries();
         OnPropertyChanged(nameof(IsEmpty));
 
@@ -141,6 +174,7 @@ public sealed partial class ProductsPageViewModel : PageViewModel
             if (product is null) continue;
             var pricing = _workspace.Price(product);
             item.Name = product.Name;
+            item.IsArchived = product.IsArchived;
             item.HasWarning = pricing.HasErrors || pricing.Bom.Summary.UnpricedCount > 0;
             item.Summary = pricing.Cost is { } c
                 ? $"{TrFormat.Money(c.PriceInclVat)} TL · {c.Quantity} adet"

@@ -68,6 +68,17 @@ public sealed partial class BomComparisonViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(SaveAsNewRevisionCommand))]
     private string _newRevision;
 
+    /// <summary>
+    /// "Yeni revizyon olarak kaydet" sonrası eski ürün arşivlensin mi (bölüm 19: "eskisi arşivlenebilir").
+    /// Varsayılan açık: yeni revizyon genellikle eskisinin yerini alır. Arşiv silmez; teklifler etkilenmez.
+    /// </summary>
+    [ObservableProperty] private bool _archiveOldRevision = true;
+
+    /// <summary>"Eski revizyonu (V03) arşivle" onay kutusunun metni.</summary>
+    public string ArchiveOldText => CurrentRevision.Length > 0
+        ? $"Eski revizyonu ({CurrentRevision}) arşivle"
+        : "Eski ürünü arşivle";
+
     public event EventHandler<BomComparisonClosedEventArgs>? Closed;
 
     partial void OnNewRevisionChanged(string value) => RefreshSummary();
@@ -92,6 +103,7 @@ public sealed partial class BomComparisonViewModel : ObservableObject
         var current = _workspace.FindProduct(_productId);
         var bom = current is null ? _newBom : BomComparer.CarryNotes(current.Bom, _newBom);
         var copy = _workspace.AddRevision(_productId, NewRevision, bom);
+        if (copy is not null && ArchiveOldRevision) _workspace.SetArchived(_productId, true);
         Closed?.Invoke(this, new BomComparisonClosedEventArgs(copy is not null, copy?.Id));
     }
 

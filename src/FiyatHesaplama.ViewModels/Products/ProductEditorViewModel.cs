@@ -49,6 +49,7 @@ public sealed partial class ProductEditorViewModel : ObservableObject, IDisposab
         Discount.Load(product.Discount);
         Discount.SettingChanged += (_, _) => Save(p => p with { Discount = Discount.Setting });
 
+        Scenarios = new ScenarioCompareViewModel(workspace, ProductId);
         _workspace.Changed += OnWorkspaceChanged;
         Recalculate();
     }
@@ -58,6 +59,9 @@ public sealed partial class ProductEditorViewModel : ObservableObject, IDisposab
     public IReadOnlyList<LabeledInput> Inputs { get; }
 
     public DiscountEditorViewModel Discount { get; } = new();
+
+    /// <summary>"Senaryo karşılaştır" paneli (bölüm 9).</summary>
+    public ScenarioCompareViewModel Scenarios { get; }
 
     /// <summary>Hesap adımları (bölüm başlıklarıyla).</summary>
     public ObservableCollection<ResultRow> Results { get; } = [];
@@ -178,6 +182,7 @@ public sealed partial class ProductEditorViewModel : ObservableObject, IDisposab
 
         RebuildResults(pricing);
         RebuildQuantityTable(product);
+        Scenarios.Recalculate();                 // BOM, parça fiyatı veya varsayım değişince senaryolar da yenilenir
         Discount.UpdatePrice(pricing.Cost?.PriceInclVat);
         UpdateMargin(pricing.Margin);
     }

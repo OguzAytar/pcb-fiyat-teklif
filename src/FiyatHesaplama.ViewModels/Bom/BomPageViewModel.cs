@@ -183,7 +183,7 @@ public sealed partial class BomPageViewModel : PageViewModel
     {
         var selectedId = SelectedProduct?.Id ?? _selection.ProductId;
         Products.Clear();
-        foreach (var p in _workspace.Products) Products.Add(new ProductOption(p.Id, p.Name));
+        foreach (var p in _workspace.ActiveProducts) Products.Add(new ProductOption(p.Id, p.Name));
         SelectedProduct = Products.FirstOrDefault(p => p.Id == selectedId) ?? Products.FirstOrDefault();
     }
 
