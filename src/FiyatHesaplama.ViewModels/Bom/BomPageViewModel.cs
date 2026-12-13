@@ -15,7 +15,7 @@ namespace FiyatHesaplama.ViewModels.Bom;
 /// BOM sayfası (prompt.md bölüm 7): seçili ürünün malzeme satırları, eşleştirme sonucu ve özetler.
 /// Satır düzenlemeleri anında Workspace'e yazılır; ürün ekranı ve karşılaştırma canlı güncellenir.
 /// </summary>
-public sealed partial class BomPageViewModel : PageViewModel
+public sealed partial class BomPageViewModel : PageViewModel, IRecipient<OpenBomRequestedMessage>
 {
     private readonly Workspace _workspace;
     private readonly ProductSelection _selection;
@@ -31,6 +31,7 @@ public sealed partial class BomPageViewModel : PageViewModel
         _dialogs = dialogs;
         _files = files;
         _messenger = messenger;
+        messenger.RegisterAll(this);
 
         _workspace.Changed += (_, e) => OnWorkspaceChanged(e);
         _selection.Changed += (_, _) => SelectedProduct = Products.FirstOrDefault(p => p.Id == _selection.ProductId);
@@ -157,6 +158,14 @@ public sealed partial class BomPageViewModel : PageViewModel
         if (line?.PartId is not { } id) return;
         _messenger.Send(new OpenPartRequestedMessage(id));
         _messenger.Send(new NavigateMessage(typeof(PartsPageViewModel)));
+    }
+
+    /// <summary>Başka sayfadan gelen "bu ürünün BOM'unu aç" isteği; sayfaya geçişi gönderen yapar.</summary>
+    public void Receive(OpenBomRequestedMessage message)
+    {
+        if (Products.FirstOrDefault(p => p.Id == message.ProductId) is not { } product) return;   // arşivli ürün listede yok
+        SelectedProduct = product;
+        OnlyUnpriced = message.OnlyUnpriced;
     }
 
     // ------------------------------------------------------------------ senkronizasyon

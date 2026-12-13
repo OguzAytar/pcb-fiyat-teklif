@@ -2,6 +2,8 @@ using FiyatHesaplama.Core.Pricing;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
+using FiyatHesaplama.ViewModels.Bom;
 using FiyatHesaplama.Core.Formatting;
 using FiyatHesaplama.ViewModels.Infrastructure;
 using FiyatHesaplama.ViewModels.Services;
@@ -31,11 +33,13 @@ public sealed partial class ProductsPageViewModel : PageViewModel
     private readonly ProductSelection _selection;
     private readonly IDialogService _dialogs;
     private readonly DocumentExports? _exports;
+    private readonly IMessenger? _messenger;
 
     public ProductsPageViewModel(Workspace workspace, ProductSelection selection, IDialogService dialogs,
-        DocumentExports? exports = null)
+        DocumentExports? exports = null, IMessenger? messenger = null)
         : base("Ürünler ve Hesap")
     {
+        _messenger = messenger;
         _exports = exports;
         _workspace = workspace;
         _selection = selection;
@@ -129,6 +133,15 @@ public sealed partial class ProductsPageViewModel : PageViewModel
 
     [RelayCommand(CanExecute = nameof(CanExport))]
     private void ExportPdf() => WithSelected(p => _exports!.ProductsPdf([p], p.Product.Name));
+
+    /// <summary>"BOM'a git": seçili ürünün BOM'unu yalnızca fiyatsız satırlarla açar (uyarı şeridindeki düğme).</summary>
+    [RelayCommand]
+    private void OpenBom()
+    {
+        if (_messenger is null || SelectedProduct is null) return;
+        _messenger.Send(new OpenBomRequestedMessage(SelectedProduct.Id, OnlyUnpriced: true));
+        _messenger.Send(new NavigateMessage(typeof(BomPageViewModel)));
+    }
 
     private void WithSelected(Action<ProductPricing> export)
     {

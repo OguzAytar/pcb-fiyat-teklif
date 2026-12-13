@@ -12,3 +12,9 @@ public sealed record AddPartRequestedMessage(string Value, string Package);
 
 /// <summary>Var olan bir parça kaydını açma isteği (ör. eşleşmiş ama fiyatı boş).</summary>
 public sealed record OpenPartRequestedMessage(Guid PartId);
+
+/// <summary>
+/// Bir ürünün BOM'unu açma isteği (ör. ürün ekranındaki "fiyatsız BOM satırı" uyarısından).
+/// BOM sayfası ürünü seçer; <paramref name="OnlyUnpriced"/> ise yalnızca fiyatsız satırları gösterir.
+/// </summary>
+public sealed record OpenBomRequestedMessage(Guid ProductId, bool OnlyUnpriced);

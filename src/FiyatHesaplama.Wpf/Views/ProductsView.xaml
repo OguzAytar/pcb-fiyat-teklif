@@ -78,7 +78,13 @@
                     <TextBlock Text="{Binding}" TextWrapping="Wrap" />
                 </Border>
                 <Border Style="{StaticResource WarningBanner}" DataContext="{Binding Warning}">
-                    <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                    <DockPanel>
+                        <!-- Hangi satırların fiyatsız olduğunu görmek için: BOM sekmesi bu ürünle, yalnızca fiyatsız satırlarla açılır. -->
+                        <Button DockPanel.Dock="Right" Content="BOM'a git →" Style="{StaticResource ToolbarButton}" Margin="12,0,0,0" Padding="10,2"
+                                Command="{Binding DataContext.OpenBomCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                ToolTip="Bu ürünün BOM'unu yalnızca fiyatsız satırları göstererek açar" />
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    </DockPanel>
                 </Border>
                 <Border Style="{StaticResource WarningBanner}" DataContext="{Binding StalePriceWarning}">
                     <TextBlock TextWrapping="Wrap"><Run Text="🕒 " /><Run Text="{Binding Mode=OneWay}" /></TextBlock>
