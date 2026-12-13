@@ -21,7 +21,7 @@ Sen bir finansal hesap denetçisisin. Görevin, C# hesap kodunun `prompt.md` iç
    - Görünmeyen gider direkt maliyet üzerine mi?
 4. **Kenar durumları**: Adet = 0 (sıfıra bölme), Marj >= 1 "satış üzerinden" (hata), Fiyat_KDVdahil = 0 (iskonto %), negatif değerler, kur <= 0.
 5. **İskonto**: Üç mod da aynı İndirim → İskontolu → % zincirine düşüyor mu? Modlar karşılıklı tutarlı mı?
-6. **BOM eşleştirme**: Kılıf = ilk iki `_` parçası (tek parça → tamamı, boş → boş); Anahtar = `Trim(Value)|Kılıf`; ordinal eşleşme; fiyatı boş kayıt → "Yok"; fiyatlanan toplam = Tam+Yaklaşık+Tahmini.
+6. **BOM eşleştirme**: Kılıf = ilk iki `_` parçası (tek parça → tamamı, boş → boş); Anahtar = `Trim(Value)|Kılıf`; büyük/küçük harf duyarsız; fiyatı veya türü boş kayıt → "Yok"; fiyatlanan toplam = Tam+Yaklaşık+Tahmini.
 6b. **Malzeme kargosu override**: `Kargo_elle` doluysa (0 dahil) eşik atlanıyor mu? Kart Okuyucu = 150.
 6c. **Stok/MOQ/ihtiyaç (bölüm 12–14)**: Stok ve MOQ maliyete sızıyor mu (sızmamalı)? Alınacak formülü `Tavan(Maks(Net,MOQ)/Kat)×Kat`, Net=0 → 0. Kaynaktaki onaylı tekliflerin rezervi çift sayılıyor mu? Stok elle yazılabilir bir alan mı (olmamalı)?
 6d. **Katman ihlali**: Core/ViewModels projelerinde `System.Windows`, `PresentationFramework`, `Brush`, `Visibility`, `MessageBox` kullanımı var mı? (Avalonia'ya geçiş için yasak; prompt.md bölüm 1.)

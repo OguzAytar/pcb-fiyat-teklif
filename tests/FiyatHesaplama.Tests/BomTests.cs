@@ -16,10 +16,29 @@ public class BomTests
         Assert.Equal(expected, PartKey.PackageFromFootprint(footprint));
 
     [Fact]
-    public void Anahtar_ValueTrimlenir_Birebir()
-    {
+    public void Anahtar_ValueTrimlenir() =>
         Assert.Equal("10uF|C_0805", PartKey.Create("  10uF ", "C_0805"));
-        Assert.NotEqual(PartKey.Create("10uf", "C_0805"), PartKey.Create("10uF", "C_0805")); // büyük/küçük harf duyarlı
+
+    /// <summary>Excel MATCH büyük/küçük harf duyarsızdır: PLC BOM'undaki "10k" parça veritabanındaki "10K" ile eşleşir.</summary>
+    [Fact]
+    public void Eslesme_BuyukKucukHarfDuyarsiz_ExcelGibi()
+    {
+        var catalog = new PartCatalog([new Part { Value = "10K", Package = "R_0805", UnitPrice = 0.1m }]);
+        var r = BomMatcher.Match([new BomLine { Value = "10k", Footprint = "R_0805_2012Metric", QuantityPerBoard = 1 }],
+            catalog, 1, 0.2m);
+        Assert.Equal(PartMatchType.Exact, r.Lines[0].Status);
+        Assert.Equal(1, PartUsage.CountByKey([new FiyatHesaplama.Core.Domain.Product { Bom = [new BomLine { Value = "10k", Footprint = "R_0805_x" }] }])["10K|R_0805"]);
+    }
+
+    /// <summary>Excel: eşleşme türü boş olan parça fiyatlı olsa bile satır "Yok" sayılır ve toplama girmez.</summary>
+    [Fact]
+    public void EslesmeTuruBelirtilmemis_SatirYok()
+    {
+        var catalog = new PartCatalog([new Part { Value = "X", UnitPrice = 5m, MatchType = PartMatchType.None }]);
+        var r = BomMatcher.Match([new BomLine { Value = "X", QuantityPerBoard = 1 }], catalog, 1, 0.2m);
+        Assert.Equal(PartMatchType.None, r.Lines[0].Status);
+        Assert.Equal(0m, r.Summary.PricedTotal);
+        Assert.Equal(1, r.Summary.UnpricedCount);
     }
 
     private static readonly PartCatalog Catalog = new([

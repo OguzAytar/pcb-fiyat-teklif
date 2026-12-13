@@ -3,7 +3,11 @@ namespace FiyatHesaplama.Core.Bom;
 /// <summary>KiCad BOM satırı (bölüm 7).</summary>
 public sealed record BomLine
 {
-    public string Id { get; init; } = "";
+    /// <summary>Kalıcı kimlik (veritabanı).</summary>
+    public Guid Id { get; init; } = Guid.NewGuid();
+
+    /// <summary>KiCad satır numarası ("Id" sütunu).</summary>
+    public string Number { get; init; } = "";
 
     /// <summary>Ref: "A1", "C1" veya "R1, R2" gibi grup.</summary>
     public string Ref { get; init; } = "";
@@ -41,10 +45,11 @@ public sealed record BomSummary(
 
 public sealed record BomResult(IReadOnlyList<BomLineResult> Lines, BomSummary Summary);
 
-/// <summary>Parça kataloğu: anahtara göre birebir (ordinal) arama.</summary>
+/// <summary>Parça kataloğu: anahtara göre arama (büyük/küçük harf duyarsız, Excel MATCH ile aynı).</summary>
 public sealed class PartCatalog
 {
-    private readonly Dictionary<string, Part> _byKey = new(StringComparer.Ordinal);
+    // Excel MATCH gibi büyük/küçük harf duyarsız: "10k|R_0805" = "10K|R_0805".
+    private readonly Dictionary<string, Part> _byKey = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> _duplicates = [];
 
     public PartCatalog(IEnumerable<Part> parts)
@@ -75,8 +80,9 @@ public static class BomMatcher
             var key = PartKey.Create(line.Value, package);
             var part = catalog.Find(key);
 
-            // Eşleşen kayıt bulunup fiyatı doluysa satırın türü kayıttakini alır; aksi hâlde "Yok".
-            if (part is null || !part.HasPrice)
+            // Eşleşen kayıt bulunup fiyatı ve türü doluysa satırın türü kayıttakini alır; aksi hâlde "Yok".
+            // Excel: IF(Q="", "Yok", IF(OR(INDEX(tür)="", INDEX(fiyat)=""), "Yok", INDEX(tür)))
+            if (part is null || !part.HasPrice || part.MatchType == PartMatchType.None)
             {
                 results.Add(new BomLineResult(line, package, key, part, PartMatchType.None, null, 0m, 0m));
                 continue;

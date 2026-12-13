@@ -1,0 +1,254 @@
+using FiyatHesaplama.Core.Abstractions;
+using FiyatHesaplama.Core.Bom;
+using FiyatHesaplama.Core.Domain;
+using FiyatHesaplama.Core.Models;
+using FiyatHesaplama.Core.Pricing;
+using Microsoft.Data.Sqlite;
+using static FiyatHesaplama.Data.DbConvert;
+
+namespace FiyatHesaplama.Data;
+
+/// <summary>Ürün, BOM, parça ve varsayımların SQLite deposu.</summary>
+public sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspaceStore
+{
+    public WorkspaceData Load()
+    {
+        using var c = database.Open();
+        return new WorkspaceData(LoadAssumptions(c), LoadProducts(c), LoadParts(c));
+    }
+
+    public void SaveAssumptions(Assumptions a) => InTransaction((c, tx) => WriteAssumptions(c, tx, a));
+
+    public void SaveProduct(Product product) => InTransaction((c, tx) => WriteProduct(c, tx, product));
+
+    public void DeleteProduct(Guid productId) =>
+        InTransaction((c, tx) => Exec(c, tx, "DELETE FROM products WHERE id = $id", ("$id", productId.ToString())));
+
+    public void SavePart(Part part) => InTransaction((c, tx) => WritePart(c, tx, part));
+
+    public void DeletePart(Guid partId) =>
+        InTransaction((c, tx) => Exec(c, tx, "DELETE FROM parts WHERE id = $id", ("$id", partId.ToString())));
+
+    public void ReplaceAll(WorkspaceData data) => InTransaction((c, tx) =>
+    {
+        Exec(c, tx, "DELETE FROM products; DELETE FROM parts;");   // BOM ve kademeler CASCADE ile silinir
+        WriteAssumptions(c, tx, data.Assumptions);
+        foreach (var product in data.Products) WriteProduct(c, tx, product);
+        foreach (var part in data.Parts) WritePart(c, tx, part);
+    });
+
+    // ---------------------------------------------------------------- okuma
+
+    private static Assumptions LoadAssumptions(SqliteConnection c)
+    {
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT * FROM settings WHERE id = 1";
+        using var r = cmd.ExecuteReader();
+        if (!r.Read()) return Assumptions.Default;
+
+        return new Assumptions
+        {
+            VatRate = ReadDecimal(r, "vat_rate"),
+            MarginMethod = ReadEnum<MarginMethod>(r, "margin_method"),
+            HiddenCostRate = ReadDecimal(r, "hidden_cost_rate"),
+            UsdTry = ReadDecimal(r, "usd_try"),
+            FreeShippingThresholdInclVat = ReadDecimal(r, "free_shipping_threshold"),
+            MaterialShippingFee = ReadDecimal(r, "material_shipping_fee"),
+            MinimumMarginWarning = ReadDecimal(r, "minimum_margin_warning"),
+        };
+    }
+
+    private static List<Product> LoadProducts(SqliteConnection c)
+    {
+        var bomByProduct = LoadBomLines(c);
+        var products = new List<Product>();
+
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT * FROM products ORDER BY sort_order, name";
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            var id = ReadGuid(r, "id");
+            products.Add(new Product
+            {
+                Id = id,
+                SortOrder = ReadInt(r, "sort_order"),
+                Revision = ReadString(r, "revision"),
+                Inputs = new ProductInputs
+                {
+                    Name = ReadString(r, "name"),
+                    Margin = ReadDecimal(r, "margin"),
+                    Quantity = ReadInt(r, "quantity"),
+                    PcbUnitPriceUsd = ReadDecimal(r, "pcb_unit_price_usd"),
+                    PcbFixedCost = ReadDecimal(r, "pcb_fixed_cost"),
+                    PcbShipping = ReadDecimal(r, "pcb_shipping"),
+                    AssemblyPerBoard = ReadDecimal(r, "assembly_per_board"),
+                    TestPerBoard = ReadDecimal(r, "test_per_board"),
+                    UnmatchedEstimatePerBoard = ReadDecimal(r, "unmatched_estimate"),
+                    PackagingPerBoard = ReadDecimal(r, "packaging_per_board"),
+                    MaterialShippingManual = ReadNullableDecimal(r, "material_shipping_manual"),
+                },
+                Discount = new DiscountSetting(ReadEnum<DiscountMode>(r, "discount_mode"), ReadDecimal(r, "discount_value")),
+                Bom = bomByProduct.GetValueOrDefault(id) ?? [],
+            });
+        }
+        return products;
+    }
+
+    private static Dictionary<Guid, List<BomLine>> LoadBomLines(SqliteConnection c)
+    {
+        var result = new Dictionary<Guid, List<BomLine>>();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT * FROM bom_lines ORDER BY product_id, sort_order";
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            var productId = ReadGuid(r, "product_id");
+            if (!result.TryGetValue(productId, out var lines)) result[productId] = lines = [];
+            lines.Add(new BomLine
+            {
+                Id = ReadGuid(r, "id"),
+                Number = ReadString(r, "number"),
+                Ref = ReadString(r, "ref"),
+                Value = ReadString(r, "value"),
+                Footprint = ReadString(r, "footprint"),
+                QuantityPerBoard = ReadInt(r, "quantity_per_board"),
+                Note = ReadString(r, "note"),
+            });
+        }
+        return result;
+    }
+
+    private static List<Part> LoadParts(SqliteConnection c)
+    {
+        var breaks = new Dictionary<Guid, List<PriceBreak>>();
+        using (var cmd = c.CreateCommand())
+        {
+            cmd.CommandText = "SELECT * FROM part_price_breaks ORDER BY part_id, min_quantity";
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+            {
+                var partId = ReadGuid(r, "part_id");
+                if (!breaks.TryGetValue(partId, out var list)) breaks[partId] = list = [];
+                list.Add(new PriceBreak(ReadInt(r, "min_quantity"), ReadDecimal(r, "unit_price")));
+            }
+        }
+
+        var parts = new List<Part>();
+        using (var cmd = c.CreateCommand())
+        {
+            cmd.CommandText = "SELECT * FROM parts ORDER BY value, package";
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+            {
+                var id = ReadGuid(r, "id");
+                parts.Add(new Part
+                {
+                    Id = id,
+                    Value = ReadString(r, "value"),
+                    Package = ReadString(r, "package"),
+                    OzdisanCode = ReadString(r, "ozdisan_code"),
+                    Manufacturer = ReadString(r, "manufacturer"),
+                    Description = ReadString(r, "description"),
+                    UnitPrice = ReadNullableDecimal(r, "unit_price"),
+                    MatchType = ReadEnum<PartMatchType>(r, "match_type"),
+                    MinimumOrderQuantity = ReadInt(r, "moq"),
+                    OrderMultiple = ReadInt(r, "order_multiple"),
+                    Note = ReadString(r, "note"),
+                    PriceBreaks = breaks.GetValueOrDefault(id) ?? [],
+                });
+            }
+        }
+        return parts;
+    }
+
+    // ---------------------------------------------------------------- yazma
+
+    private static void WriteAssumptions(SqliteConnection c, SqliteTransaction tx, Assumptions a) => Exec(c, tx,
+        """
+        INSERT INTO settings (id, vat_rate, margin_method, hidden_cost_rate, usd_try,
+                              free_shipping_threshold, material_shipping_fee, minimum_margin_warning)
+        VALUES (1, $vat, $method, $hidden, $usd, $threshold, $fee, $minMargin)
+        ON CONFLICT(id) DO UPDATE SET
+            vat_rate = excluded.vat_rate, margin_method = excluded.margin_method,
+            hidden_cost_rate = excluded.hidden_cost_rate, usd_try = excluded.usd_try,
+            free_shipping_threshold = excluded.free_shipping_threshold,
+            material_shipping_fee = excluded.material_shipping_fee,
+            minimum_margin_warning = excluded.minimum_margin_warning
+        """,
+        ("$vat", Decimal(a.VatRate)), ("$method", a.MarginMethod.ToString()), ("$hidden", Decimal(a.HiddenCostRate)),
+        ("$usd", Decimal(a.UsdTry)), ("$threshold", Decimal(a.FreeShippingThresholdInclVat)),
+        ("$fee", Decimal(a.MaterialShippingFee)), ("$minMargin", Decimal(a.MinimumMarginWarning)));
+
+    private static void WriteProduct(SqliteConnection c, SqliteTransaction tx, Product p)
+    {
+        var i = p.Inputs;
+        Exec(c, tx,
+            """
+            INSERT OR REPLACE INTO products (id, sort_order, name, revision, margin, quantity, pcb_unit_price_usd,
+                pcb_fixed_cost, pcb_shipping, assembly_per_board, test_per_board, unmatched_estimate,
+                packaging_per_board, material_shipping_manual, discount_mode, discount_value)
+            VALUES ($id, $sort, $name, $rev, $margin, $qty, $pcbUsd, $pcbFixed, $pcbShip, $assembly, $test,
+                $unmatched, $packaging, $manualShip, $discMode, $discValue)
+            """,
+            ("$id", p.Id.ToString()), ("$sort", p.SortOrder), ("$name", i.Name), ("$rev", p.Revision),
+            ("$margin", Decimal(i.Margin)), ("$qty", i.Quantity), ("$pcbUsd", Decimal(i.PcbUnitPriceUsd)),
+            ("$pcbFixed", Decimal(i.PcbFixedCost)), ("$pcbShip", Decimal(i.PcbShipping)),
+            ("$assembly", Decimal(i.AssemblyPerBoard)), ("$test", Decimal(i.TestPerBoard)),
+            ("$unmatched", Decimal(i.UnmatchedEstimatePerBoard)), ("$packaging", Decimal(i.PackagingPerBoard)),
+            ("$manualShip", NullableDecimal(i.MaterialShippingManual)),
+            ("$discMode", p.Discount.Mode.ToString()), ("$discValue", Decimal(p.Discount.Value)));
+
+        // BOM her kayıtta bütün olarak yeniden yazılır (sıra = liste sırası). Küçük listeler için en basit ve güvenli yol.
+        Exec(c, tx, "DELETE FROM bom_lines WHERE product_id = $id", ("$id", p.Id.ToString()));
+        for (var n = 0; n < p.Bom.Count; n++)
+        {
+            var l = p.Bom[n];
+            Exec(c, tx,
+                """
+                INSERT INTO bom_lines (id, product_id, sort_order, number, ref, value, footprint, quantity_per_board, note)
+                VALUES ($id, $product, $sort, $number, $ref, $value, $footprint, $qty, $note)
+                """,
+                ("$id", l.Id.ToString()), ("$product", p.Id.ToString()), ("$sort", n), ("$number", l.Number),
+                ("$ref", l.Ref), ("$value", l.Value), ("$footprint", l.Footprint),
+                ("$qty", l.QuantityPerBoard), ("$note", l.Note));
+        }
+    }
+
+    private static void WritePart(SqliteConnection c, SqliteTransaction tx, Part p)
+    {
+        Exec(c, tx,
+            """
+            INSERT OR REPLACE INTO parts (id, value, package, ozdisan_code, manufacturer, description,
+                unit_price, match_type, moq, order_multiple, note)
+            VALUES ($id, $value, $package, $code, $manufacturer, $description, $price, $match, $moq, $multiple, $note)
+            """,
+            ("$id", p.Id.ToString()), ("$value", p.Value), ("$package", p.Package), ("$code", p.OzdisanCode),
+            ("$manufacturer", p.Manufacturer), ("$description", p.Description),
+            ("$price", NullableDecimal(p.UnitPrice)), ("$match", p.MatchType.ToString()),
+            ("$moq", p.MinimumOrderQuantity), ("$multiple", p.OrderMultiple), ("$note", p.Note));
+
+        Exec(c, tx, "DELETE FROM part_price_breaks WHERE part_id = $id", ("$id", p.Id.ToString()));
+        foreach (var b in p.PriceBreaks)
+            Exec(c, tx, "INSERT INTO part_price_breaks (part_id, min_quantity, unit_price) VALUES ($id, $min, $price)",
+                ("$id", p.Id.ToString()), ("$min", b.MinQuantity), ("$price", Decimal(b.UnitPrice)));
+    }
+
+    // ---------------------------------------------------------------- yardımcılar
+
+    private void InTransaction(Action<SqliteConnection, SqliteTransaction> work)
+    {
+        using var c = database.Open();
+        using var tx = c.BeginTransaction();
+        work(c, tx);
+        tx.Commit();
+    }
+
+    private static void Exec(SqliteConnection c, SqliteTransaction tx, string sql, params (string, object?)[] parameters)
+    {
+        using var cmd = c.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = sql;
+        cmd.With(parameters).ExecuteNonQuery();
+    }
+}

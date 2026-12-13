@@ -104,8 +104,8 @@ Ek alanlar (bölüm 12–13): Min. sipariş adedi (MOQ, varsayılan 1), Sipariş
 Eşleşme kuralı:
 
 BOM satırının Kılıf değeri ayak izinin ilk iki _ parçasıdır (ör. C_0805_2012Metric → C_0805; SOIC-8_3.9x4.9mm_P1.27mm → SOIC-8_3.9x4.9mm). İki parça yoksa ayak izinin tamamı. Ayak izi boşsa kılıf da boş.
-Anahtar = Trim(Value) + "|" + Kılıf. BOM'daki anahtar, veritabanındaki anahtarla birebir eşleşirse satır eşleşir.
-Eşleşen kayıt bulunup fiyatı doluysa satırın eşleşme türü kayıttakini alır; bulunamazsa veya fiyatı boşsa "Yok".
+Anahtar = Trim(Value) + "|" + Kılıf. BOM'daki anahtar veritabanındaki anahtarla eşleşirse satır eşleşir. Karşılaştırma Excel MATCH gibi büyük/küçük harf DUYARSIZDIR ("10k|R_0805" = "10K|R_0805"; PLC BOM'u buna dayanıyor).
+Eşleşen kayıt bulunup fiyatı VE eşleşme türü doluysa satırın eşleşme türü kayıttakini alır; kayıt bulunamazsa, fiyatı boşsa veya eşleşme türü boşsa "Yok" (Excel: IF(OR(tür="", fiyat=""), "Yok", tür)).
 Satır hesapları: Satır_toplamı_KDVhariç = Adet × Birim_fiyat; KDV dahil = × (1 + KDV).
 BOM özetleri: Tam toplam, Yaklaşık toplam, Fiyatlanan_toplam = Tam + Yaklaşık + Tahmini, "Yok" sayısı.
 Eşleşmeyen satırlar kırmızı, "Tahmini" sarı, "Yaklaşık" turuncu gösterilsin. Fiyatsız satıra tıklayınca "Parça veritabanına ekle" seçeneği çıksın (Value ve Kılıf otomatik dolsun).

@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/FiyatHesaplama.Core/FiyatHesaplama.Core.csproj" />
     <Project Path="src/FiyatHesaplama.Data/FiyatHesaplama.Data.csproj" />
+    <Project Path="src/FiyatHesaplama.Interop/FiyatHesaplama.Interop.csproj" />
     <Project Path="src/FiyatHesaplama.ViewModels/FiyatHesaplama.ViewModels.csproj" />
     <Project Path="src/FiyatHesaplama.Wpf/FiyatHesaplama.Wpf.csproj" />
   </Folder>

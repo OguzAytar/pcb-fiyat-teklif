@@ -33,7 +33,11 @@ public static class TrFormat
     /// Kullanıcı girdisini tr-TR kurallarıyla okur ("1.500,25", "1500,25", "%20" ya da "20%").
     /// Yüzde işareti varsa sonuç kesir olarak döner (%20 → 0.20).
     /// </summary>
-    public static bool TryParseDecimal(string? text, out decimal value)
+    /// <param name="allowThousands">
+    /// false ise binlik ayracı (nokta) kabul edilmez. Kur gibi alanlarda "51.097" yazımının
+    /// sessizce 51097 olarak okunmasını engeller; kullanıcı hata görür ve virgülle yazar.
+    /// </param>
+    public static bool TryParseDecimal(string? text, out decimal value, bool allowThousands = true)
     {
         value = 0m;
         if (string.IsNullOrWhiteSpace(text)) return false;
@@ -45,7 +49,8 @@ public static class TrFormat
         var negative = s.StartsWith('(') && s.EndsWith(')');
         if (negative) s = s[1..^1];
 
-        if (!decimal.TryParse(s, NumberStyles.Number, Culture, out var parsed)) return false;
+        var styles = allowThousands ? NumberStyles.Number : NumberStyles.Number & ~NumberStyles.AllowThousands;
+        if (!decimal.TryParse(s, styles, Culture, out var parsed)) return false;
         if (negative) parsed = -parsed;
         value = isPercent ? parsed / 100m : parsed;
         return true;

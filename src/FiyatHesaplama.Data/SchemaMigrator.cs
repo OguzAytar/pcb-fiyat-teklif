@@ -1,0 +1,114 @@
+using Microsoft.Data.Sqlite;
+
+namespace FiyatHesaplama.Data;
+
+/// <summary>
+/// Sürümlü şema yönetimi. Sürüm SQLite'ın <c>PRAGMA user_version</c> alanında tutulur.
+/// Yeni tablo/sütun gerektiğinde mevcut adımlar DEĞİŞTİRİLMEZ; listeye yeni bir adım eklenir
+/// (ör. aşama 3'te teklifler, aşama 4'te stok hareketleri).
+/// </summary>
+/// <remarks>
+/// Kurallar: para/oran sütunları TEXT (invariant, tam hassasiyet), enum'lar TEXT (adıyla),
+/// kimlikler TEXT (Guid). Böylece kültür ve kayan nokta hataları depoya hiç giremez.
+/// </remarks>
+internal static class SchemaMigrator
+{
+    private static readonly string[] Migrations =
+    [
+        // 1: Ürünler, BOM, parçalar, varsayımlar (aşama 2)
+        """
+        CREATE TABLE settings (
+            id                       INTEGER PRIMARY KEY CHECK (id = 1),
+            vat_rate                 TEXT NOT NULL,
+            margin_method            TEXT NOT NULL,
+            hidden_cost_rate         TEXT NOT NULL,
+            usd_try                  TEXT NOT NULL,
+            free_shipping_threshold  TEXT NOT NULL,
+            material_shipping_fee    TEXT NOT NULL,
+            minimum_margin_warning   TEXT NOT NULL
+        );
+
+        CREATE TABLE products (
+            id                        TEXT PRIMARY KEY,
+            sort_order                INTEGER NOT NULL,
+            name                      TEXT NOT NULL,
+            revision                  TEXT NOT NULL,
+            margin                    TEXT NOT NULL,
+            quantity                  INTEGER NOT NULL,
+            pcb_unit_price_usd        TEXT NOT NULL,
+            pcb_fixed_cost            TEXT NOT NULL,
+            pcb_shipping              TEXT NOT NULL,
+            assembly_per_board        TEXT NOT NULL,
+            test_per_board            TEXT NOT NULL,
+            unmatched_estimate        TEXT NOT NULL,
+            packaging_per_board       TEXT NOT NULL,
+            material_shipping_manual  TEXT NULL,
+            discount_mode             TEXT NOT NULL,
+            discount_value            TEXT NOT NULL
+        );
+
+        CREATE TABLE bom_lines (
+            id                  TEXT PRIMARY KEY,
+            product_id          TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+            sort_order          INTEGER NOT NULL,
+            number              TEXT NOT NULL,
+            ref                 TEXT NOT NULL,
+            value               TEXT NOT NULL,
+            footprint           TEXT NOT NULL,
+            quantity_per_board  INTEGER NOT NULL,
+            note                TEXT NOT NULL
+        );
+        CREATE INDEX ix_bom_lines_product ON bom_lines(product_id, sort_order);
+
+        CREATE TABLE parts (
+            id               TEXT PRIMARY KEY,
+            value            TEXT NOT NULL,
+            package          TEXT NOT NULL,
+            ozdisan_code     TEXT NOT NULL,
+            manufacturer     TEXT NOT NULL,
+            description      TEXT NOT NULL,
+            unit_price       TEXT NULL,
+            match_type       TEXT NOT NULL,
+            moq              INTEGER NOT NULL,
+            order_multiple   INTEGER NOT NULL,
+            note             TEXT NOT NULL
+        );
+
+        CREATE TABLE part_price_breaks (
+            part_id       TEXT NOT NULL REFERENCES parts(id) ON DELETE CASCADE,
+            min_quantity  INTEGER NOT NULL,
+            unit_price    TEXT NOT NULL,
+            PRIMARY KEY (part_id, min_quantity)
+        );
+        """,
+    ];
+
+    public static int LatestVersion => Migrations.Length;
+
+    public static void Migrate(SqliteConnection connection)
+    {
+        var current = GetVersion(connection);
+        if (current > LatestVersion)
+            throw new InvalidOperationException(
+                $"Veritabanı sürümü ({current}) uygulamanın desteklediğinden ({LatestVersion}) yeni. Uygulamayı güncelleyin.");
+
+        for (var version = current + 1; version <= LatestVersion; version++)
+        {
+            using var tx = connection.BeginTransaction();
+            using (var cmd = connection.CreateCommand())
+            {
+                cmd.Transaction = tx;
+                cmd.CommandText = Migrations[version - 1] + $"\nPRAGMA user_version = {version};";
+                cmd.ExecuteNonQuery();
+            }
+            tx.Commit();
+        }
+    }
+
+    private static int GetVersion(SqliteConnection connection)
+    {
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "PRAGMA user_version;";
+        return Convert.ToInt32(cmd.ExecuteScalar());
+    }
+}

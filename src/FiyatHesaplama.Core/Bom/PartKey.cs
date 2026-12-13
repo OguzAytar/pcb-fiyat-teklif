@@ -15,7 +15,7 @@ public static class PartKey
         return parts.Length >= 2 ? parts[0] + "_" + parts[1] : footprint;
     }
 
-    /// <summary>Anahtar = Trim(Value) + "|" + Kılıf. Karşılaştırma birebir (ordinal) yapılır.</summary>
+    /// <summary>Anahtar = Trim(Value) + "|" + Kılıf. Karşılaştırma büyük/küçük harf duyarsızdır (Excel MATCH gibi).</summary>
     public static string Create(string? value, string? package) =>
         (value ?? "").Trim() + "|" + (package ?? "");
 }

@@ -12,7 +12,7 @@ public enum PartMatchType
     /// <summary>"Tahmini"</summary>
     Estimated,
 
-    /// <summary>"Yok": kayıt bulunamadı veya fiyatı boş.</summary>
+    /// <summary>"Yok": BOM satırında kayıt bulunamadı veya fiyatı boş. Parça kaydında "tür belirtilmemiş" demektir; o parçayı kullanan satırlar da "Yok" olur (Excel ile aynı).</summary>
     None,
 }
 
@@ -23,12 +23,15 @@ public sealed record PriceBreak(int MinQuantity, decimal UnitPrice);
 /// <summary>Parça veritabanı kaydı (bölüm 7, 13, 17).</summary>
 public sealed record Part
 {
+    /// <summary>Kalıcı kimlik (veritabanı).</summary>
+    public Guid Id { get; init; } = Guid.NewGuid();
+
     public required string Value { get; init; }
 
     /// <summary>Kılıf (ör. C_0805).</summary>
     public string Package { get; init; } = "";
 
-    /// <summary>Anahtar = Trim(Value)|Kılıf.</summary>
+    /// <summary>Anahtar = Trim(Value)|Kılıf (karşılaştırma büyük/küçük harf duyarsız).</summary>
     public string Key => PartKey.Create(Value, Package);
 
     public string OzdisanCode { get; init; } = "";
@@ -38,7 +41,7 @@ public sealed record Part
     /// <summary>Birim fiyat, TRY, KDV hariç. Kademe tanımlıysa kademeler önceliklidir.</summary>
     public decimal? UnitPrice { get; init; }
 
-    /// <summary>Kaydın eşleşme türü: Tam / Yaklaşık / Tahmini (None burada kullanılmaz).</summary>
+    /// <summary>Kaydın eşleşme türü: Tam / Yaklaşık / Tahmini, ya da None (belirtilmemiş → BOM satırı "Yok").</summary>
     public PartMatchType MatchType { get; init; } = PartMatchType.Exact;
 
     /// <summary>Minimum sipariş adedi (bölüm 13). En az 1.</summary>
