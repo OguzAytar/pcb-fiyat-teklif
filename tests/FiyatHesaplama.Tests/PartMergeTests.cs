@@ -78,8 +78,9 @@ public sealed class PartMergeTests
         var ok = Button("OK") with { ManufacturerPartNumber = "DTS-62R-V", LinkedAlternativeIds = [arti.Id] };
         var wrongPackage = Button("Onay", "SW_PUSH-12mm");
 
-        Assert.Equal([arti.Id, ok.Id], PartMerge.DuplicatesOf(target, [target, arti, ok, other, wrongPackage]).Select(p => p.Id));
-        Assert.Equal(2, PartMerge.Groups([target, arti, ok, other, wrongPackage, Button("Geri", "SW_PUSH-12mm")]).Count);
+        // Aday: aynı kılıftaki her kayıt (kod farklı olsa da); seçim kullanıcının. Farklı kılıf aday değildir.
+        Assert.Equal(["ARTI", "OK"], PartMerge.Candidates(target, [target, ok, arti, other, wrongPackage]).Select(p => p.Value));
+        Assert.Contains(PartMerge.Candidates(target, [target, Button("SIFIRLA", code: "BAŞKA")]), p => p.Value == "SIFIRLA");
 
         var merged = PartMerge.Merge(target, [arti, ok]);
         Assert.Equal(["PROG", "ARTI", "PLUS", "OK"], merged.ValueAliases);
@@ -121,7 +122,7 @@ public sealed class PartMergeTests
         });
         var service = new PartMergeService(workspace, inventory, quotes);
 
-        Assert.Equal(2, service.DuplicatesOf(boot.Id).Count);
+        Assert.Equal(["ARTI", "KAYNAK", "OK"], service.CandidatesFor(boot.Id).Select(p => p.Value));
         var merged = service.Merge(boot.Id, [arti.Id, ok.Id])!;
 
         Assert.Equal(["ARTI", "OK"], merged.ValueAliases);
@@ -183,27 +184,33 @@ public sealed class PartMergeTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void ParcaEkrani_AynilariniBirlestir(bool confirm)
+    public void ParcaEkrani_KullaniciSecer_OtomatikSecimYok(bool confirm)
     {
         var boot = Button("BOOT");
-        var store = new InMemoryStore(new WorkspaceData(Assumptions.Default, [], [boot, Button("ARTI"), Button("OK"), Button("Onay", "SW_PUSH-12mm", "DS1041")]));
+        var store = new InMemoryStore(new WorkspaceData(Assumptions.Default, [],
+            [boot, Button("ARTI"), Button("OK"), Button("SIFIRLA", code: "BAŞKA"), Button("Onay", "SW_PUSH-12mm", "DS1041")]));
         var workspace = new Workspace(store, new ImmediatePersistence(), Clock);
         workspace.Load();
         var dialogs = new FakeDialogs(confirm);
         var page = new PartsPageViewModel(workspace, dialogs, new WeakReferenceMessenger());
-        Assert.Contains("Aynı parça olup ayrı kaydedilmiş 3 kayıt var (1 parça", page.Warning);
+        Assert.Null(page.Warning);                                                // otomatik "tekrar kayıt" uyarısı yok
 
-        page.SelectedPart = page.AllParts.Single(p => p.Value == "Onay");
-        Assert.False(page.MergeDuplicatesCommand.CanExecute(null));
         page.SelectedPart = page.AllParts.Single(p => p.Value == "BOOT");
-        Assert.True(page.MergeDuplicatesCommand.CanExecute(null));
-        page.MergeDuplicatesCommand.Execute(null);
+        var panel = page.Merge;
+        Assert.Equal(["ARTI", "OK", "SIFIRLA"], panel.Rows.Select(r => r.Value));  // 12 mm (farklı kılıf) listede yok
+        Assert.All(panel.Rows, r => Assert.False(r.IsChecked));                   // hiçbiri önceden işaretli değil
+        Assert.False(panel.MergeCommand.CanExecute(null));
 
-        Assert.Contains("• ARTI", dialogs.Messages.Single());
-        Assert.Equal(confirm ? 2 : 4, workspace.Parts.Count);
+        panel.Rows.Single(r => r.Value == "ARTI").IsChecked = true;
+        panel.Rows.Single(r => r.Value == "SIFIRLA").IsChecked = true;
+        Assert.Equal("2 kayıt seçili.", panel.SelectionText);
+        panel.MergeCommand.Execute(null);
+
+        Assert.Contains("⚠ Özdisan kodu farklı olanlar var: SIFIRLA", dialogs.Messages.Single());
+        Assert.Equal(confirm ? 3 : 5, workspace.Parts.Count);
         if (!confirm) return;
-        Assert.Equal("ARTI; OK", page.AllParts.Single(p => p.Value == "BOOT").ValueAliasesText);
-        Assert.Null(page.Warning);
-        Assert.False(page.MergeDuplicatesCommand.CanExecute(null));
+        Assert.Equal("ARTI; SIFIRLA", page.AllParts.Single(p => p.Value == "BOOT").ValueAliasesText);
+        Assert.Equal(["OK"], panel.Rows.Select(r => r.Value));                    // OK işaretlenmediği için ayrı kaldı
+        Assert.NotNull(workspace.Parts.SingleOrDefault(p => p.Value == "Onay"));
     }
 }

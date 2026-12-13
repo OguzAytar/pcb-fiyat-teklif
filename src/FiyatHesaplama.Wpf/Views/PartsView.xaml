@@ -23,8 +23,6 @@
             <Button Content="Filtreyi temizle" Command="{Binding ClearFiltersCommand}" Style="{StaticResource ToolbarButton}" />
             <Button Content="Parça ekle" Command="{Binding AddCommand}" Style="{StaticResource ToolbarButton}" />
             <Button Content="Sil" Command="{Binding DeleteCommand}" Style="{StaticResource ToolbarButton}" />
-            <Button Content="Aynılarını birleştir" Command="{Binding MergeDuplicatesCommand}" Style="{StaticResource ToolbarButton}"
-                    ToolTip="Seçili kayıtla aynı kılıf ve Özdisan kodundaki (ya da üretici parça no) kayıtları bu kayıtta birleştirir. Seçili kaydın değeri ana ad kalır, diğerleri eş değer olur; stok ve onaylar taşınır." />
             <Button Content="Marka alternatifi ekle" Command="{Binding AddBrandAlternativeCommand}" Style="{StaticResource ToolbarButton}"
                     ToolTip="Seçili parçayla aynı değer ve kılıfta yeni bir kayıt (ör. ROYALOHM 1K'nın yanına SAMSUNG 1K). Maliyet ana kayıttan hesaplanmaya devam eder." />
             <TextBlock Text="{Binding CountText}" VerticalAlignment="Center" Style="{StaticResource Hint}" Margin="8,0" />
@@ -141,6 +139,52 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="8,32,8,0"
+                               Visibility="{Binding EmptyText, Converter={StaticResource EmptyToCollapsed}}" />
+                </Grid>
+            </DockPanel>
+        </TabItem>
+
+        <!-- Birleştir: seçili kayıt ana kayıt; aynı kılıftaki kayıtlar işaretsiz listelenir, kullanıcı aynı parça olanları seçer. -->
+        <TabItem Header="Birleştir">
+            <DockPanel DataContext="{Binding Merge}" Margin="0,8,0,0">
+                <TextBlock DockPanel.Dock="Top" Text="{Binding Title}" FontWeight="SemiBold" Margin="0,0,0,6" TextTrimming="CharacterEllipsis" />
+                <DockPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                    <Button DockPanel.Dock="Right" Content="Seçilileri ana kayıtta birleştir" Command="{Binding MergeCommand}" Style="{StaticResource ToolbarButton}"
+                            ToolTip="İşaretlenen kayıtların değerleri ana kaydın eş değeri olur; stok, geçmiş ve onaylar ana kayda taşınır. Geri alınamaz." />
+                    <TextBlock Text="{Binding SelectionText}" Style="{StaticResource Hint}" VerticalAlignment="Center" TextWrapping="Wrap"
+                               ToolTip="Yalnızca aynı kılıftaki kayıtlar listelenir: eş değer kılıfa bağlıdır. Farklı kılıftaki (ör. 12 mm) butonlar ayrı kalır." />
+                </DockPanel>
+                <Grid>
+                    <DataGrid ItemsSource="{Binding Rows}" AutoGenerateColumns="False" HeadersVisibility="Column" CanUserAddRows="False" CanUserDeleteRows="False"
+                              GridLinesVisibility="Horizontal" CellStyle="{StaticResource SoftSelectionCell}" AutomationProperties.Name="Birleştirme adayları">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="Birleştir" Width="72" SortMemberPath="IsChecked">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding IsChecked, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center"
+                                                  AutomationProperties.Name="Birleştir" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Value" Binding="{Binding Value}" Width="140" IsReadOnly="True" />
+                            <DataGridTextColumn Header="Özdisan kodu" Binding="{Binding OzdisanCode}" Width="170" IsReadOnly="True">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Margin" Value="4,0" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SameCode}" Value="True"><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Üretici" Binding="{Binding Manufacturer}" Width="110" IsReadOnly="True" />
+                            <DataGridTextColumn Header="Birim fiyat" Binding="{Binding PriceText}" Width="85" IsReadOnly="True" ElementStyle="{StaticResource MoneyCell}" />
+                            <DataGridTextColumn Header="Stok" Binding="{Binding Stock}" Width="55" IsReadOnly="True" ElementStyle="{StaticResource MoneyCell}" />
+                            <DataGridTextColumn Header="Kullanım" Binding="{Binding Usage}" Width="70" IsReadOnly="True" ElementStyle="{StaticResource MoneyCell}" />
+                            <DataGridTextColumn Header="Açıklama" Binding="{Binding Description}" Width="*" MinWidth="200" IsReadOnly="True" />
                         </DataGrid.Columns>
                     </DataGrid>
                     <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="8,32,8,0"

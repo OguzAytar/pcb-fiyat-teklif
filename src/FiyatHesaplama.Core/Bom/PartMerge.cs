@@ -4,39 +4,23 @@ namespace FiyatHesaplama.Core.Bom;
 
 /// <summary>
 /// Aynı fiziksel parçanın farklı değerlerle açılmış kayıtlarını (ör. buton: "ARTI", "OK", "MENU" — hepsi DTS-62R-V)
-/// tek kayıtta birleştirme kuralları. Saf: yalnızca yeni değerleri hesaplar; kaydetme, stok ve teklif taşıma
+/// tek kayıtta birleştirme kuralları. Hangi kayıtların birleşeceğini kullanıcı seçer. Saf: yalnızca yeni değerleri hesaplar; kaydetme, stok ve teklif taşıma
 /// çağıranındır (ViewModels/Services/PartMergeService).
 /// </summary>
 public static class PartMerge
 {
     /// <summary>
-    /// Seçili kayıtla aynı parça olan diğer kayıtlar: aynı kılıf ve aynı Özdisan kodu ya da aynı üretici parça no
-    /// (boş kodlar eşleşme sayılmaz). Kılıf farklıysa birleştirilmez: eş değerler kılıfa bağlıdır.
+    /// Hedefle birleştirilebilecek kayıtlar: aynı kılıftaki diğer kayıtlar (değere göre sıralı). Hangilerinin gerçekten
+    /// aynı parça olduğuna kullanıcı karar verir (açıklama, kod, üretici); burada otomatik seçim yapılmaz. Farklı kılıf
+    /// aday değildir: eş değer kılıfa bağlıdır, aksi hâlde o satırlar eşleşmesiz kalırdı.
     /// </summary>
-    public static IReadOnlyList<Part> DuplicatesOf(Part part, IEnumerable<Part> parts) =>
-        parts.Where(p => p.Id != part.Id && IsSamePart(part, p)).ToList();
+    public static IReadOnlyList<Part> Candidates(Part target, IEnumerable<Part> parts) =>
+        parts.Where(p => p.Id != target.Id && SamePackage(p, target))
+            .OrderBy(p => p.Value, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("tr-TR"), true))
+            .ToList();
 
-    public static bool IsSamePart(Part a, Part b) =>
-        string.Equals(a.Package.Trim(), b.Package.Trim(), StringComparison.OrdinalIgnoreCase)
-        && (SameCode(a.OzdisanCode, b.OzdisanCode) || SameCode(a.ManufacturerPartNumber, b.ManufacturerPartNumber));
-
-    private static bool SameCode(string a, string b) =>
-        a.Trim().Length > 0 && string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>Birleştirilebilecek gruplar (her grupta en az iki kayıt), listelerde ve uyarıda kullanılır.</summary>
-    public static IReadOnlyList<IReadOnlyList<Part>> Groups(IEnumerable<Part> parts)
-    {
-        var remaining = parts.ToList();
-        var groups = new List<IReadOnlyList<Part>>();
-        while (remaining.Count > 0)
-        {
-            var first = remaining[0];
-            var group = remaining.Where(p => p.Id == first.Id || IsSamePart(first, p)).ToList();
-            remaining.RemoveAll(p => group.Contains(p));
-            if (group.Count > 1) groups.Add(group);
-        }
-        return groups;
-    }
+    private static bool SamePackage(Part a, Part b) =>
+        string.Equals(a.Package.Trim(), b.Package.Trim(), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Birleşik kayıt: hedefin alanları korunur; kaynakların değerleri (ve eş değerleri) eş değer olur; eksik tedarikçi
@@ -45,7 +29,7 @@ public static class PartMerge
     /// <exception cref="ArgumentException">Kaynak farklı kılıftaysa.</exception>
     public static Part Merge(Part target, IReadOnlyList<Part> sources)
     {
-        if (sources.FirstOrDefault(s => !string.Equals(s.Package.Trim(), target.Package.Trim(), StringComparison.OrdinalIgnoreCase)) is { } bad)
+        if (sources.FirstOrDefault(s => !SamePackage(s, target)) is { } bad)
             throw new ArgumentException($"'{bad.Value} | {bad.Package}' farklı kılıfta; birleştirilemez.", nameof(sources));
 
         var ids = sources.Select(s => s.Id).Append(target.Id).ToHashSet();
