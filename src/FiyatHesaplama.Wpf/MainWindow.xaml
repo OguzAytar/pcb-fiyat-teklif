@@ -1,0 +1,13 @@
+﻿<Window x:Class="FiyatHesaplama.Wpf.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PCB Fiyat Hesaplama" Height="600" Width="1000"
+        WindowStartupLocation="CenterScreen">
+    <!-- Aşama 1: yalnızca iskelet. Ekranlar aşama 2'de (Ürünler ve Hesap, BOM, Parça Veritabanı...). -->
+    <Grid Margin="24">
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+            <TextBlock Text="PCB Fiyat Hesaplama" FontSize="28" FontWeight="SemiBold" />
+            <TextBlock x:Name="StatusText" Margin="0,8,0,0" Opacity="0.7" />
+        </StackPanel>
+    </Grid>
+</Window>

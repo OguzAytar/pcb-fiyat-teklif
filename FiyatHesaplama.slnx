@@ -1,3 +1,11 @@
 <Solution>
-  <Project Path="FiyatHesaplama.csproj" />
+  <Folder Name="/src/">
+    <Project Path="src/FiyatHesaplama.Core/FiyatHesaplama.Core.csproj" />
+    <Project Path="src/FiyatHesaplama.Data/FiyatHesaplama.Data.csproj" />
+    <Project Path="src/FiyatHesaplama.ViewModels/FiyatHesaplama.ViewModels.csproj" />
+    <Project Path="src/FiyatHesaplama.Wpf/FiyatHesaplama.Wpf.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FiyatHesaplama.Tests/FiyatHesaplama.Tests.csproj" />
+  </Folder>
 </Solution>
