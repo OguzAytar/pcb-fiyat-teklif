@@ -10,6 +10,11 @@ public class BomTests
     [InlineData("SOIC-8_3.9x4.9mm_P1.27mm", "SOIC-8_3.9x4.9mm")]
     [InlineData("R_0603", "R_0603")]
     [InlineData("TestPoint", "TestPoint")]
+    [InlineData("Capacitor_SMD:C_0805_2012Metric", "C_0805")]                 // KiCad şema BOM: Kütüphane:AyakIzi
+    [InlineData("Package_TO_SOT_SMD:SOT-23-6", "SOT-23-6")]
+    [InlineData("Diode_SMD:D_SMA", "D_SMA")]
+    [InlineData("LED_SMD:LED_0805_2012Metric", "LED_0805")]
+    [InlineData(" Capacitor_THT:CP_Radial_D10.0mm_P5.00mm ", "CP_Radial")]
     [InlineData("", "")]
     [InlineData(null, "")]
     public void Kilif_AyakIzininIlkIkiParcasi(string? footprint, string expected) =>

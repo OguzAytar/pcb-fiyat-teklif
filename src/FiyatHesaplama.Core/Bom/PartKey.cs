@@ -6,13 +6,18 @@ public static class PartKey
     /// <summary>
     /// Kılıf = ayak izinin '_' ile ayrılmış ilk iki parçası.
     /// "C_0805_2012Metric" → "C_0805"; "SOIC-8_3.9x4.9mm_P1.27mm" → "SOIC-8_3.9x4.9mm".
+    /// KiCad şema BOM'u ayak izini "Kütüphane:AyakIzi" biçiminde verir; kütüphane adı (son ':' işaretine kadar) atılır:
+    /// "Capacitor_SMD:C_0805_2012Metric" → "C_0805".
     /// İki parça yoksa ayak izinin tamamı; boşsa boş.
     /// </summary>
     public static string PackageFromFootprint(string? footprint)
     {
-        if (string.IsNullOrEmpty(footprint)) return "";
-        var parts = footprint.Split('_');
-        return parts.Length >= 2 ? parts[0] + "_" + parts[1] : footprint;
+        if (string.IsNullOrWhiteSpace(footprint)) return "";
+        var name = footprint.Trim();
+        var colon = name.LastIndexOf(':');
+        if (colon >= 0 && colon < name.Length - 1) name = name[(colon + 1)..];
+        var parts = name.Split('_');
+        return parts.Length >= 2 ? parts[0] + "_" + parts[1] : name;
     }
 
     /// <summary>Anahtar = Trim(Value) + "|" + Kılıf. Karşılaştırma büyük/küçük harf duyarsızdır (Excel MATCH gibi).</summary>
