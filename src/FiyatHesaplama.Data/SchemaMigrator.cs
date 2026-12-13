@@ -224,6 +224,11 @@ internal static class SchemaMigrator
         );
         CREATE INDEX ix_quote_line_substitutions_quote ON quote_line_substitutions(quote_id);
         """,
+
+        // 8: Tedarikçi kodları (LCSC, Mouser…). Metin: "LCSC: C25804; Mouser: …" (SupplierCodeList biçimi).
+        """
+        ALTER TABLE parts ADD COLUMN supplier_codes TEXT NOT NULL DEFAULT '';
+        """,
     ];
 
     public static int LatestVersion => Migrations.Length;

@@ -191,6 +191,7 @@ public sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspaceSt
                     Tolerance = ReadString(r, "tolerance"),
                     Rating = ReadString(r, "rating"),
                     IsPrimary = ReadInt(r, "is_primary") != 0,
+                    SupplierCodes = SupplierCodeList.ParseOrEmpty(ReadString(r, "supplier_codes")),
                     LinkedAlternativeIds = (IReadOnlyList<Guid>?)links.GetValueOrDefault(id) ?? [],
                 });
             }
@@ -275,16 +276,17 @@ public sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspaceSt
             """
             INSERT OR REPLACE INTO parts (id, value, package, ozdisan_code, manufacturer, description,
                 unit_price, match_type, moq, order_multiple, note, critical_level, location, price_date,
-                mpn, tolerance, rating, is_primary)
+                mpn, tolerance, rating, is_primary, supplier_codes)
             VALUES ($id, $value, $package, $code, $manufacturer, $description, $price, $match, $moq, $multiple, $note,
-                $critical, $location, $priceDate, $mpn, $tolerance, $rating, $primary)
+                $critical, $location, $priceDate, $mpn, $tolerance, $rating, $primary, $supplierCodes)
             """,
             ("$id", p.Id.ToString()), ("$value", p.Value), ("$package", p.Package), ("$code", p.OzdisanCode),
             ("$manufacturer", p.Manufacturer), ("$description", p.Description),
             ("$price", NullableDecimal(p.UnitPrice)), ("$match", p.MatchType.ToString()),
             ("$moq", p.MinimumOrderQuantity), ("$multiple", p.OrderMultiple), ("$note", p.Note),
             ("$critical", p.CriticalLevel), ("$location", p.Location), ("$priceDate", NullableDate(p.PriceDate)),
-            ("$mpn", p.ManufacturerPartNumber), ("$tolerance", p.Tolerance), ("$rating", p.Rating), ("$primary", p.IsPrimary ? 1 : 0));
+            ("$mpn", p.ManufacturerPartNumber), ("$tolerance", p.Tolerance), ("$rating", p.Rating), ("$primary", p.IsPrimary ? 1 : 0),
+            ("$supplierCodes", p.SupplierCodes.ToString()));
 
         // Elle bağlar bu parçanın tarafında tutulur; karşı taraftakiler (alternative_id = bu) karşı parçanındır.
         Exec(c, tx, "DELETE FROM part_alternatives WHERE part_id = $id", ("$id", p.Id.ToString()));

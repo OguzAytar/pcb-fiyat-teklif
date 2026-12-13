@@ -47,7 +47,7 @@ public sealed class ClosedXmlRequirementExporter : IRequirementExporter
 {
     private const string MoneyFormat = "#,##0.00";
 
-    public void ExportCart(string path, OzdisanCart cart, CartExportFormat format)
+    public void ExportCart(string path, SupplierCart cart, CartExportFormat format)
     {
         using var workbook = new XLWorkbook();
         var sheet = workbook.Worksheets.Add("Sepet");
@@ -72,7 +72,7 @@ public sealed class ClosedXmlRequirementExporter : IRequirementExporter
                 missing.Cell(i + 2, 2).Value = l.Part.Package;
                 missing.Cell(i + 2, 3).Value = l.Part.Manufacturer;
                 missing.Cell(i + 2, 4).Value = l.ToBuy;
-                missing.Cell(i + 2, 5).Value = "Özdisan kodu yok: sepete eklenmedi";
+                missing.Cell(i + 2, 5).Value = $"{cart.Supplier} kodu yok: sepete eklenmedi";
             }
             missing.Columns().AdjustToContents();
         }
@@ -88,7 +88,8 @@ public sealed class ClosedXmlRequirementExporter : IRequirementExporter
         sheet.Cell(1, 1).Style.Font.Bold = true;
 
         string[] headers = ["Özdisan kodu", "Value", "Kılıf", "Üretici", "Brüt ihtiyaç", "Stok", "Rezerve", "Kullanılabilir",
-            "Net ihtiyaç", "MOQ", "Kat", "Alınacak", "Fazla", "Birim fiyat", "Tutar (KDV hariç)", "Kullanıldığı ürünler"];
+            "Net ihtiyaç", "MOQ", "Kat", "Alınacak", "Fazla", "Birim fiyat", "Tutar (KDV hariç)", "Kullanıldığı ürünler",
+            "Diğer tedarikçi kodları"];
         const int headerRow = 3;
         for (var c = 0; c < headers.Length; c++) sheet.Cell(headerRow, c + 1).Value = headers[c];
         sheet.Row(headerRow).Style.Font.Bold = true;
@@ -112,6 +113,7 @@ public sealed class ClosedXmlRequirementExporter : IRequirementExporter
             if (l.UnitPrice is { } price) sheet.Cell(r, 14).Value = price;
             sheet.Cell(r, 15).Value = l.Amount;
             sheet.Cell(r, 16).Value = string.Join(", ", l.UsedIn);
+            sheet.Cell(r, 17).SetValue(l.Part.SupplierCodes.ToString());
             r++;
         }
         sheet.Range(headerRow + 1, 14, Math.Max(r, headerRow + 1), 15).Style.NumberFormat.Format = MoneyFormat;

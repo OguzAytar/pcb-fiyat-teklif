@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FiyatHesaplama.Core.Abstractions;
+using FiyatHesaplama.Core.Bom;
 using FiyatHesaplama.Core.Formatting;
 using FiyatHesaplama.Core.Inventory;
 using FiyatHesaplama.Core.Quotes;
@@ -27,11 +28,11 @@ public sealed record RequirementRow(
     string OzdisanCode, string Value, string Package, string Manufacturer,
     int Gross, int Stock, int Reserved, int Available, int Net, int Moq, int Multiple, int ToBuy, int Excess,
     string UnitPrice, string Amount, string UsedIn, bool CoveredByStock, bool HasExcess, bool IsNegativeAvailable,
-    string AlternativesInStock = "");
+    string AlternativesInStock = "", string OtherCodes = "");
 
 /// <summary>
 /// "Malzeme İhtiyacı" sayfası (prompt.md bölüm 13–14). Kaynak: tek ürün × adet ya da bir/birden çok teklif.
-/// Sonuç: parça bazında brüt/net ihtiyaç, MOQ/paket yuvarlaması, satın alma tutarı; eylemler: Özdisan sepeti,
+/// Sonuç: parça bazında brüt/net ihtiyaç, MOQ/paket yuvarlaması, satın alma tutarı; eylemler: tedarikçi sepeti (Özdisan, LCSC…),
 /// Excel listesi ve "satın alındı" (giriş hareketleri).
 /// </summary>
 public sealed partial class RequirementsPageViewModel : PageViewModel
@@ -142,6 +143,29 @@ public sealed partial class RequirementsPageViewModel : PageViewModel
     /// <summary>"Satın alındı" için kaynak (Özdisan sipariş no).</summary>
     [ObservableProperty] private string _orderNumber = "";
 
+    // ------------------------------------------------------------ sepet: tedarikçi
+
+    /// <summary>Sepet çıktısının tedarikçileri: Özdisan + parçaların tedarikçi kodlarında geçenler (LCSC, Mouser…).</summary>
+    public ObservableCollection<string> CartSuppliers { get; } = [SupplierCodeList.Ozdisan];
+
+    /// <summary>Sepete hangi tedarikçinin kodları yazılacak.</summary>
+    [ObservableProperty] private string _cartSupplier = SupplierCodeList.Ozdisan;
+
+    /// <summary>Liste yeniden kurulurken ComboBox seçimi bir an null yapar; o anda Özdisan varsayılır.</summary>
+    private string Supplier => string.IsNullOrWhiteSpace(CartSupplier) ? SupplierCodeList.Ozdisan : CartSupplier;
+
+    partial void OnCartSupplierChanged(string value) => RefreshWarnings();
+
+    private void RebuildCartSuppliers()
+    {
+        var keep = CartSupplier;
+        var suppliers = Part.SuppliersIn(_workspace.Parts);
+        if (suppliers.SequenceEqual(CartSuppliers)) return;
+        CartSuppliers.Clear();
+        foreach (var s in suppliers) CartSuppliers.Add(s);
+        CartSupplier = suppliers.FirstOrDefault(s => string.Equals(s, keep, StringComparison.CurrentCultureIgnoreCase)) ?? SupplierCodeList.Ozdisan;
+    }
+
     [ObservableProperty] private string _cartCodeHeader;
     [ObservableProperty] private string _cartQuantityHeader;
     [ObservableProperty] private string _cartSeparator;
@@ -153,18 +177,18 @@ public sealed partial class RequirementsPageViewModel : PageViewModel
     [RelayCommand(CanExecute = nameof(HasPurchases))]
     private void ExportCartCsv()
     {
-        var cart = OzdisanCart.From(_result!.Lines);
-        var path = _files.SaveFile("Özdisan sepeti (CSV)", "CSV dosyası (*.csv)|*.csv", $"ozdisan-sepet-{Stamp()}.csv");
+        var cart = SupplierCart.From(_result!.Lines, Supplier);
+        var path = _files.SaveFile($"{Supplier} sepeti (CSV)", "CSV dosyası (*.csv)|*.csv", $"{FileSlug(Supplier)}-sepet-{Stamp()}.csv");
         if (path is null) return;
-        if (!TryWrite(() => File.WriteAllText(path, cart.ToCsv(_inventory.CartFormat), OzdisanCart.Encoding))) return;
+        if (!TryWrite(() => File.WriteAllText(path, cart.ToCsv(_inventory.CartFormat), SupplierCart.Encoding))) return;
         ReportCart(cart, path);
     }
 
     [RelayCommand(CanExecute = nameof(HasPurchases))]
     private void ExportCartExcel()
     {
-        var cart = OzdisanCart.From(_result!.Lines);
-        var path = _files.SaveFile("Özdisan sepeti (Excel)", "Excel dosyası (*.xlsx)|*.xlsx", $"ozdisan-sepet-{Stamp()}.xlsx");
+        var cart = SupplierCart.From(_result!.Lines, Supplier);
+        var path = _files.SaveFile($"{Supplier} sepeti (Excel)", "Excel dosyası (*.xlsx)|*.xlsx", $"{FileSlug(Supplier)}-sepet-{Stamp()}.xlsx");
         if (path is null) return;
         if (!TryWrite(() => _exporter.ExportCart(path, cart, _inventory.CartFormat))) return;
         ReportCart(cart, path);
@@ -252,7 +276,7 @@ public sealed partial class RequirementsPageViewModel : PageViewModel
                 l.UnitPrice is { } p ? TrFormat.Money(p) : "fiyat yok",
                 TrFormat.Money(l.Amount), string.Join(", ", l.UsedIn),
                 l.CoveredByStock, l.ToBuy > l.Net, l.Available < 0,
-                l.Net > 0 ? AlternativesInStock(l.Part, stock) : ""));
+                l.Net > 0 ? AlternativesInStock(l.Part, stock) : "", l.Part.SupplierCodes.ToString()));
         }
 
         Unmatched.Clear();
@@ -268,11 +292,17 @@ public sealed partial class RequirementsPageViewModel : PageViewModel
         SummaryText = $"{r.Lines.Count} parça · {r.Lines.Count(l => l.CoveredByStock)} stoktan karşılanıyor · {buying} alınacak";
         HasLines = r.Lines.Count > 0;
         HasPurchases = buying > 0;
+        RebuildCartSuppliers();
+        RefreshWarnings();
+    }
 
+    private void RefreshWarnings()
+    {
+        if (_result is not { } r) { Warning = null; return; }
         var warnings = new List<string>();
         if (r.UnpricedPurchaseCount > 0) warnings.Add($"{r.UnpricedPurchaseCount} alınacak parçanın fiyatı yok; tutar eksik.");
-        var withoutCode = r.Lines.Count(l => l.ToBuy > 0 && string.IsNullOrWhiteSpace(l.Part.OzdisanCode));
-        if (withoutCode > 0) warnings.Add($"{withoutCode} alınacak parçanın Özdisan kodu yok; sepete girmez, ayrıca listelenir.");
+        var withoutCode = r.Lines.Count(l => l.ToBuy > 0 && l.Part.CodeFor(Supplier).Length == 0);
+        if (withoutCode > 0) warnings.Add($"{withoutCode} alınacak parçanın {Supplier} kodu yok; sepete girmez, ayrıca listelenir.");
         if (r.Unmatched.Count > 0) warnings.Add($"{r.Unmatched.Count} BOM satırının parça kaydı yok; ihtiyacı hesaplanamadı (aşağıda).");
         Warning = warnings.Count == 0 ? null : string.Join(" ", warnings);
     }
@@ -318,13 +348,22 @@ public sealed partial class RequirementsPageViewModel : PageViewModel
         _inventory.CartFormat = new CartExportFormat(CartCodeHeader.Trim(), CartQuantityHeader.Trim(), CartSeparator);
     }
 
-    private void ReportCart(OzdisanCart cart, string path)
+    /// <summary>Dosya adı için: "Özdisan" → "ozdisan", "Direnc.net" → "direnc-net".</summary>
+    private static string FileSlug(string supplier)
+    {
+        var ascii = supplier.ToLowerInvariant()
+            .Replace('ö', 'o').Replace('ü', 'u').Replace('ş', 's').Replace('ç', 'c').Replace('ğ', 'g').Replace('ı', 'i');
+        var slug = new string(ascii.Select(ch => char.IsAsciiLetterOrDigit(ch) ? ch : '-').ToArray()).Trim('-');
+        return slug.Length == 0 ? "tedarikci" : slug;
+    }
+
+    private void ReportCart(SupplierCart cart, string path)
     {
         var message = $"{cart.Items.Count} kalem sepete yazıldı:\n{path}";
         if (cart.WithoutCode.Count > 0)
-            message += $"\n\nÖzdisan kodu olmadığı için sepete girmeyen {cart.WithoutCode.Count} parça:\n" +
+            message += $"\n\n{cart.Supplier} kodu olmadığı için sepete girmeyen {cart.WithoutCode.Count} parça:\n" +
                        string.Join("\n", cart.WithoutCode.Take(15).Select(l => $"• {l.Part.Value} ({l.Part.Package}) × {l.ToBuy}"));
-        _dialogs.ShowInfo("Özdisan sepeti", message);
+        _dialogs.ShowInfo($"{cart.Supplier} sepeti", message);
     }
 
     private bool TryWrite(Action write)

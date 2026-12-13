@@ -186,7 +186,7 @@ public class InventoryTests
     [Fact]
     public void OzdisanSepeti_YalnizcaAlinacaklar_KoduOlmayanAyri()
     {
-        var cart = OzdisanCart.From(Example().Lines);
+        var cart = SupplierCart.From(Example().Lines);
         Assert.Equal(["OZ-A", "OZ-B", "OZ-C"], cart.Items.Select(i => i.Code));
         Assert.Equal(E.Id, Assert.Single(cart.WithoutCode).Part.Id);
         Assert.Equal("Ürün Kodu;Adet\r\nOZ-A;100\r\nOZ-B;15\r\nOZ-C;3\r\n", cart.ToCsv(CartExportFormat.Default));

@@ -81,6 +81,7 @@
                           Visibility="{Binding HasLines, Converter={StaticResource BoolToVisibility}}">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Özdisan kodu" Binding="{Binding OzdisanCode}" Width="140" />
+                        <DataGridTextColumn Header="Diğer kodlar" Binding="{Binding OtherCodes}" Width="170" />
                         <DataGridTextColumn Header="Value" Binding="{Binding Value}" Width="130" />
                         <DataGridTextColumn Header="Kılıf" Binding="{Binding Package}" Width="110" />
                         <DataGridTextColumn Header="Brüt" Binding="{Binding Gross}" Width="50" ElementStyle="{StaticResource MoneyCell}" />
@@ -151,9 +152,15 @@
 
                     <!-- Eylemler -->
                     <StackPanel Width="420">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <TextBlock Text="Sepet tedarikçisi" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <ComboBox ItemsSource="{Binding CartSuppliers}" SelectedItem="{Binding CartSupplier}" Width="170"
+                                      AutomationProperties.Name="Sepet tedarikçisi"
+                                      ToolTip="Sepete bu tedarikçideki kodlar yazılır. Liste: Özdisan + Parça Veritabanı'ndaki 'Tedarikçi kodları'nda geçen tedarikçiler." />
+                        </StackPanel>
                         <WrapPanel>
-                            <Button Content="Özdisan sepeti (CSV)" Command="{Binding ExportCartCsvCommand}" Style="{StaticResource ToolbarButton}" Margin="0,0,6,6" />
-                            <Button Content="Özdisan sepeti (Excel)" Command="{Binding ExportCartExcelCommand}" Style="{StaticResource ToolbarButton}" Margin="0,0,6,6" />
+                            <Button Content="Sepet (CSV)" Command="{Binding ExportCartCsvCommand}" Style="{StaticResource ToolbarButton}" Margin="0,0,6,6" />
+                            <Button Content="Sepet (Excel)" Command="{Binding ExportCartExcelCommand}" Style="{StaticResource ToolbarButton}" Margin="0,0,6,6" />
                             <Button Content="Listeyi Excel'e aktar" Command="{Binding ExportListCommand}" Style="{StaticResource ToolbarButton}" Margin="0,0,6,6" />
                         </WrapPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,6,0,0">

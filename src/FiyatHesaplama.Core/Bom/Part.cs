@@ -47,6 +47,27 @@ public sealed record Part
     public string Key => PartKey.Create(Value, Package);
 
     public string OzdisanCode { get; init; } = "";
+
+    /// <summary>Diğer tedarikçilerdeki kodlar (LCSC, Mouser…). Özdisan kodu <see cref="OzdisanCode"/> alanındadır.</summary>
+    public SupplierCodeList SupplierCodes { get; init; } = SupplierCodeList.Empty;
+
+    /// <summary>Tedarikçideki kod: "Özdisan" için <see cref="OzdisanCode"/>, diğerleri için <see cref="SupplierCodes"/>. Yoksa "".</summary>
+    public string CodeFor(string supplier) =>
+        string.Equals(supplier.Trim(), SupplierCodeList.Ozdisan, StringComparison.CurrentCultureIgnoreCase)
+            ? OzdisanCode.Trim()
+            : SupplierCodes.Find(supplier) ?? "";
+
+    /// <summary>
+    /// Parçalarda geçen tedarikçiler: önce Özdisan (yerleşik), sonra kodlarda yazıldığı biçimiyle alfabetik.
+    /// Sepet çıktısında tedarikçi seçimi buradan gelir.
+    /// </summary>
+    public static IReadOnlyList<string> SuppliersIn(IEnumerable<Part> parts) =>
+    [
+        SupplierCodeList.Ozdisan,
+        .. parts.SelectMany(p => p.SupplierCodes).Select(c => c.Supplier)
+            .DistinctBy(s => s.ToUpper(System.Globalization.CultureInfo.GetCultureInfo("tr-TR")))
+            .OrderBy(s => s, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("tr-TR"), true)),
+    ];
     public string Manufacturer { get; init; } = "";
     public string Description { get; init; } = "";
 

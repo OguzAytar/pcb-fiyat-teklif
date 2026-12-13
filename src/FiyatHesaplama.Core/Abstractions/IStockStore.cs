@@ -27,8 +27,8 @@ public interface IStockCountReader
 /// <summary>Malzeme ihtiyacı çıktıları (Excel). Uygulama: FiyatHesaplama.Interop.</summary>
 public interface IRequirementExporter
 {
-    /// <summary>Özdisan sepeti Excel olarak: ilk sayfa sepet, kodu olmayanlar ikinci sayfada.</summary>
-    void ExportCart(string path, OzdisanCart cart, CartExportFormat format);
+    /// <summary>Tedarikçi sepeti Excel olarak: ilk sayfa sepet, o tedarikçide kodu olmayanlar ikinci sayfada.</summary>
+    void ExportCart(string path, SupplierCart cart, CartExportFormat format);
 
     /// <summary>Tüm ihtiyaç listesi (iç kullanım): satırlar, toplamlar ve eşleşmeyen BOM satırları.</summary>
     void ExportList(string path, RequirementResult result, string sourceDescription);

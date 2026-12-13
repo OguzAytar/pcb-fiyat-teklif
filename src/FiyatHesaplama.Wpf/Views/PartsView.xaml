@@ -16,7 +16,7 @@
     <DockPanel Margin="12">
         <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
             <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Width="240" Margin="0,0,8,0"
-                     ToolTip="Value, kılıf, Özdisan kodu, üretici, üretici parça no veya açıklamada ara" />
+                     ToolTip="Value, kılıf, Özdisan / tedarikçi kodu, üretici, üretici parça no veya açıklamada ara" />
             <ComboBox ItemsSource="{Binding MatchFilters}" SelectedItem="{Binding MatchFilter}" DisplayMemberPath="Name"
                       Width="130" Margin="0,0,8,0" />
             <CheckBox Content="Yalnızca kullanılmayanlar" IsChecked="{Binding OnlyUnused}" VerticalAlignment="Center" Margin="0,0,12,0" />
@@ -33,7 +33,7 @@
         </Border>
 
         <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Margin="0,6,0,0"
-                   Text="Fiyatlar TRY/adet, KDV hariç. Kademe biçimi: adet:fiyat; adet:fiyat (ör. 1:0,85; 10:0,40). Kademe girilirse tek fiyat yerine kullanılır. Eşleşme türü 'Yok' olan parça BOM'da fiyatsız sayılır." />
+                   Text="Fiyatlar TRY/adet, KDV hariç. Kademe biçimi: adet:fiyat; adet:fiyat (ör. 1:0,85; 10:0,40). Kademe girilirse tek fiyat yerine kullanılır. Eşleşme türü 'Yok' olan parça BOM'da fiyatsız sayılır. Tedarikçi kodları: Tedarikçi: kod; … (ör. LCSC: C25804; Mouser: 603-RC0805FR-071KL)." />
 
         <!-- Alternatifler (seçili parça): aynı değer+kılıf otomatik, diğerleri elle bağlanır. Kullanmak için BOM ya da Teklifler'de onay gerekir. -->
         <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource InputBorder}" BorderThickness="0,1,0,0" Padding="0,8,0,0" Margin="0,8,0,0"
@@ -100,6 +100,7 @@
                         </DataTrigger>
                         <DataTrigger Binding="{Binding HasError}" Value="True">
                             <Setter Property="Background" Value="{StaticResource ErrorBackground}" />
+                            <Setter Property="ToolTip" Value="{Binding ErrorText}" />
                         </DataTrigger>
                     </Style.Triggers>
                 </Style>
@@ -157,6 +158,13 @@
                 <DataGridTextColumn Header="Kat" Binding="{Binding OrderMultiple.Text}" Width="55" ElementStyle="{StaticResource NumericCell}" />
                 <DataGridTextColumn Header="Kullanım" Binding="{Binding UsageCount}" IsReadOnly="True" Width="70" ElementStyle="{StaticResource NumericCell}" />
                 <DataGridTextColumn Header="Özdisan kodu" Binding="{Binding OzdisanCode}" Width="120" />
+                <DataGridTextColumn Header="Tedarikçi kodları" Binding="{Binding SupplierCodesText}" Width="170">
+                    <DataGridTextColumn.HeaderStyle>
+                        <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+                            <Setter Property="ToolTip" Value="Diğer tedarikçilerdeki kodlar, ör. LCSC: C25804; Mouser: 603-RC0805FR-071KL. Tedarikçi adı serbest; Malzeme İhtiyacı'nda o tedarikçinin sepeti çıkarılabilir." />
+                        </Style>
+                    </DataGridTextColumn.HeaderStyle>
+                </DataGridTextColumn>
                 <DataGridTextColumn Header="Üretici" Binding="{Binding Manufacturer}" Width="120" />
                 <DataGridTextColumn Header="Üretici parça no" Binding="{Binding ManufacturerPartNumber}" Width="130" />
                 <DataGridTextColumn Header="Tolerans" Binding="{Binding Tolerance}" Width="70" />

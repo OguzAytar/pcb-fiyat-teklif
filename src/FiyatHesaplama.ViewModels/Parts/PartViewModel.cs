@@ -65,8 +65,16 @@ public sealed partial class PartViewModel : ObservableObject
     private string _priceBreaksText = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasError))]
+    [NotifyPropertyChangedFor(nameof(HasError), nameof(ErrorText))]
     private string? _priceBreaksError;
+
+    /// <summary>Diğer tedarikçi kodları, tek hücrede: "LCSC: C25804; Mouser: 603-RC0805FR-071KL".</summary>
+    [ObservableProperty]
+    private string _supplierCodesText = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasError), nameof(ErrorText))]
+    private string? _supplierCodesError;
 
     /// <summary>Kaç BOM satırında kullanılıyor (tüm ürünler).</summary>
     [ObservableProperty]
@@ -81,8 +89,13 @@ public sealed partial class PartViewModel : ObservableObject
 
     public bool IsUnused => UsageCount == 0;
 
-    public bool HasError => PriceBreaksError is not null || !UnitPrice.IsValid
+    public bool HasError => PriceBreaksError is not null || SupplierCodesError is not null || !UnitPrice.IsValid
                             || !MinimumOrderQuantity.IsValid || !OrderMultiple.IsValid;
+
+    /// <summary>Satır kırmızıyken ipucu: hangi hücre neden kaydedilmedi.</summary>
+    public string? ErrorText => string.Join("\n", new[] { PriceBreaksError, SupplierCodesError }.OfType<string>()) is { Length: > 0 } t
+        ? t + "\nDüzeltilene kadar satır kaydedilmez."
+        : null;
 
     public static IReadOnlyList<PartMatchType> MatchTypes { get; } = Enum.GetValues<PartMatchType>();
 
@@ -106,6 +119,8 @@ public sealed partial class PartViewModel : ObservableObject
             OrderMultiple.Show(part.OrderMultiple);
             PriceBreaksText = PriceBreakText.Format(part.PriceBreaks);
             PriceBreaksError = null;
+            SupplierCodesText = part.SupplierCodes.ToString();
+            SupplierCodesError = null;
             PriceDateText = part.PriceDate?.ToString("dd.MM.yyyy", TrFormat.Culture) ?? "";
         }
         finally
@@ -121,6 +136,7 @@ public sealed partial class PartViewModel : ObservableObject
     public Part ToPart(Part original)
     {
         PriceBreakText.TryParse(PriceBreaksText, out var breaks, out _);
+        SupplierCodeList.TryParse(SupplierCodesText, out var codes, out _);
         return original with
         {
             Value = Value.Trim(),
@@ -137,6 +153,7 @@ public sealed partial class PartViewModel : ObservableObject
             MinimumOrderQuantity = Math.Max(1, (int)(MinimumOrderQuantity.Value ?? 1)),
             OrderMultiple = Math.Max(1, (int)(OrderMultiple.Value ?? 1)),
             PriceBreaks = breaks,
+            SupplierCodes = codes,
         };
     }
 
@@ -150,6 +167,13 @@ public sealed partial class PartViewModel : ObservableObject
     partial void OnRatingChanged(string value) => RaiseChanged();
     partial void OnMatchTypeChanged(PartMatchType value) => RaiseChanged();
     partial void OnNoteChanged(string value) => RaiseChanged();
+
+    partial void OnSupplierCodesTextChanged(string value)
+    {
+        if (_isLoading) return;
+        SupplierCodesError = SupplierCodeList.TryParse(value, out _, out var error) ? null : error;
+        RaiseChanged();
+    }
 
     partial void OnPriceBreaksTextChanged(string value)
     {

@@ -226,6 +226,7 @@ public sealed partial class PartsPageViewModel : PageViewModel,
         && (search.Length == 0
             || p.Key.Contains(search, StringComparison.CurrentCultureIgnoreCase)
             || p.OzdisanCode.Contains(search, StringComparison.CurrentCultureIgnoreCase)
+            || p.SupplierCodesText.Contains(search, StringComparison.CurrentCultureIgnoreCase)
             || p.Manufacturer.Contains(search, StringComparison.CurrentCultureIgnoreCase)
             || p.ManufacturerPartNumber.Contains(search, StringComparison.CurrentCultureIgnoreCase)
             || p.Description.Contains(search, StringComparison.CurrentCultureIgnoreCase));

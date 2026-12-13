@@ -160,7 +160,7 @@ public class InventoryViewModelTests
 
     private sealed class NullExporter : IRequirementExporter
     {
-        public void ExportCart(string path, OzdisanCart cart, CartExportFormat format) { }
+        public void ExportCart(string path, SupplierCart cart, CartExportFormat format) { }
         public void ExportList(string path, RequirementResult result, string sourceDescription) { }
     }
 
