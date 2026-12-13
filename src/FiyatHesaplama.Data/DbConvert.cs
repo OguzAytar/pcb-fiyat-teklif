@@ -34,6 +34,25 @@ internal static class DbConvert
         return reader.IsDBNull(ordinal) ? null : reader.GetInt32(ordinal);
     }
 
+
+    /// <summary>Tarih: "yyyy-MM-dd" (SQLite date() ile aynı biçim).</summary>
+    public static object NullableDate(DateOnly? value) =>
+        value is { } d ? d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : DBNull.Value;
+
+    public static DateOnly? ReadNullableDate(SqliteDataReader reader, string column)
+    {
+        var ordinal = reader.GetOrdinal(column);
+        return reader.IsDBNull(ordinal)
+            ? null
+            : DateOnly.ParseExact(reader.GetString(ordinal), "yyyy-MM-dd", CultureInfo.InvariantCulture);
+    }
+
+    public static string? ReadNullableString(SqliteDataReader reader, string column)
+    {
+        var ordinal = reader.GetOrdinal(column);
+        return reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
+    }
+
     public static Guid ReadGuid(SqliteDataReader reader, string column) => Guid.Parse(ReadString(reader, column));
 
     public static Guid? ReadNullableGuid(SqliteDataReader reader, string column)

@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Messaging;
+using FiyatHesaplama.Core.Formatting;
 using FiyatHesaplama.ViewModels.Bom;
 using FiyatHesaplama.ViewModels.Comparison;
 using FiyatHesaplama.ViewModels.Import;
@@ -10,6 +11,7 @@ using FiyatHesaplama.ViewModels.Products;
 using FiyatHesaplama.ViewModels.Quotes;
 using FiyatHesaplama.ViewModels.Services;
 using FiyatHesaplama.ViewModels.Settings;
+using FiyatHesaplama.ViewModels.Backups;
 
 namespace FiyatHesaplama.ViewModels;
 
@@ -29,16 +31,29 @@ public sealed partial class ShellViewModel : ObservableObject, IRecipient<Naviga
         PartsPageViewModel parts,
         AssumptionsPageViewModel assumptions,
         ImportPageViewModel import,
+        BackupsPageViewModel backups,
+        Workspace workspace,
         IPersistenceScheduler persistence,
         IUiDispatcher dispatcher,
         IMessenger messenger)
     {
-        Pages = [products, comparison, quotes, requirements, stock, bom, parts, assumptions, import];
+        Pages = [products, comparison, quotes, requirements, stock, bom, parts, assumptions, import, backups];
         _selectedPage = products;
+        _workspace = workspace;
+        _assumptionsPage = assumptions;
+
+        workspace.Changed += (_, e) =>
+        {
+            if (e.Kind.HasFlag(WorkspaceChangeKind.Assumptions)) RefreshRateWarning();
+        };
+        RefreshRateWarning();
 
         messenger.RegisterAll(this);
         persistence.Failed += (_, ex) => dispatcher.Post(() => SaveError = $"Kaydedilemedi: {ex.Message}");
     }
+
+    private readonly Workspace _workspace;
+    private readonly AssumptionsPageViewModel _assumptionsPage;
 
     public IReadOnlyList<PageViewModel> Pages { get; }
 
@@ -51,6 +66,23 @@ public sealed partial class ShellViewModel : ObservableObject, IRecipient<Naviga
 
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void DismissSaveError() => SaveError = null;
+
+    /// <summary>Kur tarihi eşikten eskiyse üst çubuktaki uyarı (bölüm 18); değilse null.</summary>
+    [ObservableProperty]
+    private string? _rateWarning;
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void GoToRateSettings() => SelectedPage = _assumptionsPage;
+
+    private void RefreshRateWarning()
+    {
+        var a = _workspace.Assumptions;
+        var rate = TrFormat.Rate(a.UsdTry);
+        RateWarning = !_workspace.IsRateStale ? null
+            : a.UsdTryDate is { } d
+                ? $"USD/TRY kuru ({rate}) {_workspace.Today.DayNumber - d.DayNumber} gün önceki ({d.ToString("dd.MM.yyyy", TrFormat.Culture)}). Fiyatlar güncel olmayabilir."
+                : $"USD/TRY kurunun ({rate}) tarihi bilinmiyor. Fiyatlar güncel olmayabilir.";
+    }
 
     public void Receive(NavigateMessage message)
     {

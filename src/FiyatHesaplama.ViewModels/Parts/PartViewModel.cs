@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using FiyatHesaplama.Core.Bom;
+using FiyatHesaplama.Core.Formatting;
 using FiyatHesaplama.ViewModels.Infrastructure;
 
 namespace FiyatHesaplama.ViewModels.Parts;
@@ -38,6 +39,12 @@ public sealed partial class PartViewModel : ObservableObject
     [ObservableProperty] private string _description = "";
     [ObservableProperty] private PartMatchType _matchType;
     [ObservableProperty] private string _note = "";
+
+    /// <summary>"13.12.2026" ya da boş (bölüm 18).</summary>
+    [ObservableProperty] private string _priceDateText = "";
+
+    /// <summary>Fiyat, yaş uyarı eşiğinden eski (saat simgesi).</summary>
+    [ObservableProperty] private bool _isPriceStale;
 
     /// <summary>Tek fiyat (TRY/adet, KDV hariç). Kademe girilmişse kademe öncelikli (bölüm 17).</summary>
     public NumericInput UnitPrice { get; } = new(NumericKind.Number, allowEmpty: true);
@@ -87,6 +94,7 @@ public sealed partial class PartViewModel : ObservableObject
             OrderMultiple.Show(part.OrderMultiple);
             PriceBreaksText = PriceBreakText.Format(part.PriceBreaks);
             PriceBreaksError = null;
+            PriceDateText = part.PriceDate?.ToString("dd.MM.yyyy", TrFormat.Culture) ?? "";
         }
         finally
         {
@@ -94,13 +102,15 @@ public sealed partial class PartViewModel : ObservableObject
         }
     }
 
-    /// <summary>Geçerli alanlardan parça kaydı. Çağırmadan önce <see cref="HasError"/> kontrol edilmeli.</summary>
-    public Part ToPart()
+    /// <summary>
+    /// Bu tabloda düzenlenen alanlar <paramref name="original"/> kaydın üzerine yazılır. Başka ekranların alanları
+    /// (kritik seviye, raf, fiyat tarihi) korunur. Çağırmadan önce <see cref="HasError"/> kontrol edilmeli.
+    /// </summary>
+    public Part ToPart(Part original)
     {
         PriceBreakText.TryParse(PriceBreaksText, out var breaks, out _);
-        return new Part
+        return original with
         {
-            Id = Id,
             Value = Value.Trim(),
             Package = Package.Trim(),
             OzdisanCode = OzdisanCode.Trim(),

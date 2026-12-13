@@ -147,7 +147,7 @@ public class InventoryViewModelTests
             [new Product { Inputs = ReferenceData.P10 with { Name = " p10 max485 entegre " } }],
             [new Part { Value = "10k", Package = "R_0805", UnitPrice = 0.6m }]);
 
-        var merged = WorkspaceMerge.PreserveIdentities(existing, imported, new HashSet<Guid> { stockOnly.Id });
+        var merged = WorkspaceMerge.PreserveIdentities(existing, imported, new HashSet<Guid> { stockOnly.Id }, new DateOnly(2026, 12, 13));
 
         var part = merged.Parts.Single(p => p.Value == "10k");
         Assert.Equal(oldPart.Id, part.Id);

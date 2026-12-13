@@ -98,3 +98,18 @@ public sealed class EmptyToCollapsedConverter : IValueConverter
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
+
+/// <summary>BOM revizyon karşılaştırması (bölüm 19): eklenen yeşil, çıkan kırmızı, değişen turuncu, adet değişen sarı.</summary>
+public sealed class BomChangeToBrushConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value switch
+    {
+        BomChangeKind.Added => Palette.Exact,
+        BomChangeKind.Removed => Palette.None,
+        BomChangeKind.Changed => Palette.Approximate,
+        BomChangeKind.QuantityChanged => Palette.Estimated,
+        _ => Brushes.Transparent,
+    };
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
+}

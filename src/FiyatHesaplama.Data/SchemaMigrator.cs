@@ -146,6 +146,32 @@ internal static class SchemaMigrator
         ALTER TABLE settings ADD COLUMN cart_quantity_header TEXT NULL;
         ALTER TABLE settings ADD COLUMN cart_separator TEXT NULL;
         """,
+
+        // 4: Aşama 5 — kur geçmişi ve fiyat yaşı (bölüm 18), adet–fiyat tablosu (15), yedek sayısı (20).
+        // Yeni ayar sütunları NULL olabilir: NULL = varsayılan değer (eski veritabanları için).
+        // Mevcut fiyatlı parçaların fiyat tarihi bilinmiyor; "bugün" ile başlatılır ki yaş uyarısı bundan sonra işlesin.
+        """
+        CREATE TABLE exchange_rates (
+            id           TEXT PRIMARY KEY,
+            date         TEXT NOT NULL,
+            rate         TEXT NOT NULL,
+            kind         TEXT NOT NULL,
+            source       TEXT NOT NULL,
+            recorded_at  TEXT NOT NULL
+        );
+
+        ALTER TABLE parts ADD COLUMN price_date TEXT NULL;
+        UPDATE parts SET price_date = date('now', 'localtime')
+         WHERE unit_price IS NOT NULL OR id IN (SELECT part_id FROM part_price_breaks);
+
+        ALTER TABLE settings ADD COLUMN usd_try_date TEXT NULL;
+        ALTER TABLE settings ADD COLUMN rate_kind TEXT NULL;
+        ALTER TABLE settings ADD COLUMN price_age_days INTEGER NULL;
+        ALTER TABLE settings ADD COLUMN rate_age_days INTEGER NULL;
+        ALTER TABLE settings ADD COLUMN show_quantity_table INTEGER NULL;
+        ALTER TABLE settings ADD COLUMN quantity_tiers TEXT NULL;
+        ALTER TABLE settings ADD COLUMN backup_keep INTEGER NULL;
+        """,
     ];
 
     public static int LatestVersion => Migrations.Length;

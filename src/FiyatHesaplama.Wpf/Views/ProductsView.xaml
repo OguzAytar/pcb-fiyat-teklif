@@ -60,6 +60,9 @@
                 <Border Style="{StaticResource WarningBanner}" DataContext="{Binding Warning}">
                     <TextBlock Text="{Binding}" TextWrapping="Wrap" />
                 </Border>
+                <Border Style="{StaticResource WarningBanner}" DataContext="{Binding StalePriceWarning}">
+                    <TextBlock TextWrapping="Wrap"><Run Text="🕒 " /><Run Text="{Binding Mode=OneWay}" /></TextBlock>
+                </Border>
 
                 <WrapPanel>
                     <!-- Girdiler -->
@@ -99,6 +102,34 @@
                             <TextBlock Grid.Row="4" Text="Taban fiyat (KDV dahil)" Margin="0,3" />
                             <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding MinimumMarginPriceText}" Margin="0,3" />
                         </Grid>
+
+                        <!-- Adet–fiyat tablosu (bölüm 15): bilgi amaçlı, temel fiyat değildir. Genel Varsayımlar'dan açılır. -->
+                        <Expander Header="Adet–fiyat tablosu" Margin="0,12,0,0"
+                                  Visibility="{Binding ShowQuantityTable, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel Margin="0,6,0,0">
+                                <DataGrid ItemsSource="{Binding QuantityRows}" AutoGenerateColumns="False" IsReadOnly="True"
+                                          HeadersVisibility="Column" GridLinesVisibility="Horizontal" CellStyle="{StaticResource SoftSelectionCell}">
+                                    <DataGrid.RowStyle>
+                                        <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsOwnQuantity}" Value="True">
+                                                    <Setter Property="FontWeight" Value="Bold" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </DataGrid.RowStyle>
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Adet" Binding="{Binding Quantity}" Width="50" ElementStyle="{StaticResource MoneyCell}" />
+                                        <DataGridTextColumn Header="Birim maliyet" Binding="{Binding UnitCost}" Width="100" ElementStyle="{StaticResource MoneyCell}" />
+                                        <DataGridTextColumn Header="KDV hariç" Binding="{Binding PriceExclVat}" Width="90" ElementStyle="{StaticResource MoneyCell}" />
+                                        <DataGridTextColumn Header="KDV dahil" Binding="{Binding PriceInclVat}" Width="90" ElementStyle="{StaticResource MoneyCell}" />
+                                        <DataGridTextColumn Header="Fark" Binding="{Binding Difference}" Width="*" ElementStyle="{StaticResource MoneyCell}" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                           Text="Kalın satır ürünün kendi adedidir. Fark, kendi adedindeki KDV dahil fiyata göredir. Ürün fiyatı her zaman kendi adediyle hesaplanır." />
+                            </StackPanel>
+                        </Expander>
                     </StackPanel>
                 </WrapPanel>
 

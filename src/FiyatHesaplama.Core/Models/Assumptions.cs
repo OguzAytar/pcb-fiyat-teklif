@@ -37,5 +37,31 @@ public sealed record Assumptions
     /// <summary>Minimum marj uyarı eşiği (prompt.md bölüm 16). Marj yöntemine göre yorumlanır.</summary>
     public decimal MinimumMarginWarning { get; init; } = 0.25m;
 
+    // ---------------------------------------------------------------- kur ve fiyat yaşı (bölüm 18)
+
+    /// <summary>Kurun geçerli olduğu tarih (TCMB bülteni ya da elle giriş günü). Bilinmiyorsa null.</summary>
+    public DateOnly? UsdTryDate { get; init; }
+
+    /// <summary>"Kuru güncelle"de TCMB'nin hangi kuru alınır.</summary>
+    public ExchangeRateKind RateKind { get; init; } = ExchangeRateKind.ForexSelling;
+
+    /// <summary>Parça fiyatı bu kadar günden eskiyse uyarı.</summary>
+    public int PriceAgeWarningDays { get; init; } = 60;
+
+    /// <summary>Kur bu kadar günden eskiyse üst çubukta uyarı.</summary>
+    public int RateAgeWarningDays { get; init; } = 3;
+
+    // ---------------------------------------------------------------- adet–fiyat tablosu (bölüm 15)
+
+    /// <summary>Ürün ekranında adet–fiyat tablosu gösterilsin mi (varsayılan kapalı).</summary>
+    public bool ShowQuantityTable { get; init; }
+
+    public QuantityTiers QuantityTiers { get; init; } = QuantityTiers.Default;
+
+    // ---------------------------------------------------------------- yedekleme (bölüm 20)
+
+    /// <summary>Saklanacak otomatik yedek sayısı; eskileri silinir.</summary>
+    public int BackupKeepCount { get; init; } = 30;
+
     public static Assumptions Default { get; } = new();
 }

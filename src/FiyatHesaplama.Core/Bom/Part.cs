@@ -41,6 +41,9 @@ public sealed record Part
     /// <summary>Birim fiyat, TRY, KDV hariç. Kademe tanımlıysa kademeler önceliklidir.</summary>
     public decimal? UnitPrice { get; init; }
 
+    /// <summary>Fiyatın girildiği / içe aktarıldığı gün (bölüm 18). Bilinmiyorsa null (yaş uyarısı verilmez).</summary>
+    public DateOnly? PriceDate { get; init; }
+
     /// <summary>Kaydın eşleşme türü: Tam / Yaklaşık / Tahmini, ya da None (belirtilmemiş → BOM satırı "Yok").</summary>
     public PartMatchType MatchType { get; init; } = PartMatchType.Exact;
 

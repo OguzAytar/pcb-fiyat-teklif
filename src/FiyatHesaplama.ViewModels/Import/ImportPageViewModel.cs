@@ -19,7 +19,7 @@ public sealed record ParityRow(string Product, string Measure, string Excel, str
 /// </summary>
 public sealed partial class ImportPageViewModel(
     Workspace workspace, InventoryBook inventory, IWorkbookImporter importer, IFilePickerService files,
-    IDialogService dialogs)
+    IDialogService dialogs, TimeProvider clock)
     : PageViewModel("Excel'den İçe Aktar")
 {
     /// <summary>Karşılaştırma hassasiyeti: Excel önbellek değerleri tam duyarlıklı olduğu için 6 ondalık.</summary>
@@ -72,7 +72,8 @@ public sealed partial class ImportPageViewModel(
         if (!dialogs.Confirm("İçe aktarmayı onayla", message + Environment.NewLine + Environment.NewLine + "Devam edilsin mi?")) return;
 
         var current = new WorkspaceData(workspace.Assumptions, workspace.Products, workspace.Parts);
-        workspace.ReplaceAll(WorkspaceMerge.PreserveIdentities(current, _pending.Data, inventory.PartsWithHistory));
+        workspace.ReplaceAll(WorkspaceMerge.PreserveIdentities(
+            current, _pending.Data, inventory.PartsWithHistory, DateOnly.FromDateTime(clock.GetLocalNow().Date)));
         dialogs.ShowInfo("İçe aktarıldı",
             $"{_pending.Data.Products.Count} ürün ve {_pending.Data.Parts.Count} parça içe aktarıldı.");
         Clear();

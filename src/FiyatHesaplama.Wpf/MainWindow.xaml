@@ -8,6 +8,15 @@
         Title="PCB Fiyat Hesaplama" Width="1400" Height="900" MinWidth="1000" MinHeight="600"
         WindowStartupLocation="CenterScreen">
     <DockPanel>
+        <!-- Kur eski uyarısı (bölüm 18) -->
+        <Border DockPanel.Dock="Top" Style="{StaticResource WarningBanner}" Margin="0" CornerRadius="0"
+                Visibility="{Binding RateWarning, Converter={StaticResource EmptyToCollapsed}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Kuru güncelle…" Command="{Binding GoToRateSettingsCommand}" Padding="8,0" />
+                <TextBlock Text="{Binding RateWarning}" VerticalAlignment="Center" TextWrapping="Wrap" />
+            </DockPanel>
+        </Border>
+
         <!-- Kayıt hatası (arka planda yazma başarısız olursa) -->
         <Border DockPanel.Dock="Bottom" Background="{StaticResource ErrorBackground}" Padding="12,4"
                 Visibility="{Binding SaveError, Converter={StaticResource EmptyToCollapsed}}">

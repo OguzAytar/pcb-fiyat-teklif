@@ -54,6 +54,17 @@
                 <DataGridTextColumn Header="Kılıf" Binding="{Binding Package}" Width="110" />
                 <DataGridTextColumn Header="Birim fiyat" Binding="{Binding UnitPrice.Text}" Width="85" ElementStyle="{StaticResource NumericCell}" />
                 <DataGridTextColumn Header="Kademeler" Binding="{Binding PriceBreaksText}" Width="150" />
+                <DataGridTemplateColumn Header="Fiyat tarihi" Width="95" IsReadOnly="True" SortMemberPath="PriceDateText">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal" Margin="4,0">
+                                <TextBlock Text="🕒 " Foreground="#B26A00" ToolTip="Fiyat eski: güncel fiyatı kontrol edin."
+                                           Visibility="{Binding IsPriceStale, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBlock Text="{Binding PriceDateText}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
                 <DataGridTemplateColumn Header="Eşleşme türü" Width="100" SortMemberPath="MatchType">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate DataType="{x:Type vm:PartViewModel}">

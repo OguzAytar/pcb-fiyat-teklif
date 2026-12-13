@@ -1,3 +1,6 @@
+using FiyatHesaplama.Core.Models;
+using FiyatHesaplama.Core.Pricing;
+
 namespace FiyatHesaplama.Core.Abstractions;
 
 /// <summary>
@@ -8,7 +11,9 @@ namespace FiyatHesaplama.Core.Abstractions;
 public static class WorkspaceMerge
 {
     /// <param name="partsWithHistory">Stok hareketi olan parçalar: Excel'de olmasalar bile silinmez.</param>
-    public static WorkspaceData PreserveIdentities(WorkspaceData existing, WorkspaceData imported, ISet<Guid> partsWithHistory)
+    /// <param name="today">Fiyat tarihi (bölüm 18): fiyatı değişen ya da yeni parçalara bugün yazılır, aynı kalanlar eski tarihini korur.</param>
+    public static WorkspaceData PreserveIdentities(
+        WorkspaceData existing, WorkspaceData imported, ISet<Guid> partsWithHistory, DateOnly today)
     {
         // Parça: aynı anahtar (büyük/küçük harf duyarsız, katalogla aynı kural). Excel'de olmayan alanlar
         // (kritik seviye, raf) mevcut kayıttan korunur.
@@ -17,8 +22,8 @@ public static class WorkspaceMerge
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         var parts = imported.Parts
             .Select(p => existingParts.TryGetValue(p.Key, out var old)
-                ? p with { Id = old.Id, CriticalLevel = old.CriticalLevel, Location = old.Location }
-                : p)
+                ? PriceAge.Stamp(p with { Id = old.Id, CriticalLevel = old.CriticalLevel, Location = old.Location }, old, today)
+                : PriceAge.Stamp(p, null, today))
             .ToList();
 
         var keptIds = parts.Select(p => p.Id).ToHashSet();
@@ -29,9 +34,28 @@ public static class WorkspaceMerge
             .GroupBy(p => p.Name.Trim(), StringComparer.CurrentCultureIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.CurrentCultureIgnoreCase);
         var products = imported.Products
-            .Select(p => existingProducts.TryGetValue(p.Name.Trim(), out var old) ? p with { Id = old.Id } : p)
+            .Select(p => existingProducts.TryGetValue(p.Name.Trim(), out var old)
+                ? p with { Id = old.Id, Revision = p.Revision.Length > 0 ? p.Revision : old.Revision }
+                : p)
             .ToList();
 
-        return imported with { Parts = parts, Products = products };
+        var assumptions = MergeAssumptions(existing.Assumptions, imported.Assumptions, today);
+        return imported with { Parts = parts, Products = products, Assumptions = assumptions };
     }
+
+    /// <summary>
+    /// Excel yalnızca KDV, marj yöntemi, görünmeyen gider, kur ve kargo ayarlarını taşır. Uygulamaya özgü ayarlar
+    /// (minimum marj, yaş eşikleri, adet kademeleri, yedek sayısı) mevcut değerlerinden korunur.
+    /// Kur değiştiyse tarihi bugündür; değişmediyse eski tarih kalır.
+    /// </summary>
+    private static Assumptions MergeAssumptions(Assumptions existing, Assumptions fromExcel, DateOnly today) => existing with
+    {
+        VatRate = fromExcel.VatRate,
+        MarginMethod = fromExcel.MarginMethod,
+        HiddenCostRate = fromExcel.HiddenCostRate,
+        UsdTry = fromExcel.UsdTry,
+        UsdTryDate = fromExcel.UsdTry == existing.UsdTry ? existing.UsdTryDate : today,
+        FreeShippingThresholdInclVat = fromExcel.FreeShippingThresholdInclVat,
+        MaterialShippingFee = fromExcel.MaterialShippingFee,
+    };
 }

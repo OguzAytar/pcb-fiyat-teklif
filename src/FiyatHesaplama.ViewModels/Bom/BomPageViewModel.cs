@@ -96,7 +96,7 @@ public sealed partial class BomPageViewModel : PageViewModel
 
     private bool CanDeleteLine() => SelectedLine is not null;
 
-    /// <summary>KiCad BOM CSV'sini seçili ürüne aktarır (mevcut BOM'un yerine geçer).</summary>
+    /// <summary>KiCad BOM CSV'sini okur ve karşılaştırma ekranını açar; karar orada verilir.</summary>
     [RelayCommand(CanExecute = nameof(HasProduct))]
     private void ImportKiCad()
     {
@@ -120,11 +120,26 @@ public sealed partial class BomPageViewModel : PageViewModel
             return;
         }
 
-        var message = $"{result.Lines.Count} satır okundu. '{SelectedProduct!.Name}' ürününün mevcut BOM'u ({Lines.Count} satır) bunlarla değiştirilsin mi?";
-        if (result.Warnings.Count > 0) message += Environment.NewLine + Environment.NewLine + "Uyarılar:" + Environment.NewLine + string.Join(Environment.NewLine, result.Warnings);
-        if (!_dialogs.Confirm("KiCad BOM içe aktar", message)) return;
+        // Doğrudan yazılmaz: önce revizyon karşılaştırması gösterilir (bölüm 19).
+        if (_workspace.FindProduct(SelectedProduct!.Id) is not { } product) return;
+        var comparison = new BomComparisonViewModel(_workspace, product, result.Lines, Path.GetFileName(path), result.Warnings);
+        comparison.Closed += OnComparisonClosed;
+        Comparison = comparison;
+    }
 
-        _workspace.UpdateProduct(SelectedProduct.Id, p => p with { Bom = result.Lines });
+    /// <summary>Açık BOM karşılaştırması (bölüm 19); null ise kapalı. View bunu sayfanın üstünde panel olarak gösterir.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsComparing))]
+    private BomComparisonViewModel? _comparison;
+
+    public bool IsComparing => Comparison is not null;
+
+    private void OnComparisonClosed(object? sender, BomComparisonClosedEventArgs e)
+    {
+        if (sender is BomComparisonViewModel c) c.Closed -= OnComparisonClosed;
+        Comparison = null;
+        if (e.SelectProductId is { } id && Products.FirstOrDefault(p => p.Id == id) is { } option)
+            SelectedProduct = option;
     }
 
     /// <summary>Fiyatsız satır için yeni parça kaydı (Value ve Kılıf dolu gelir) → Parça sayfası açılır.</summary>
@@ -225,7 +240,11 @@ public sealed partial class BomPageViewModel : PageViewModel
         var pricing = _workspace.Price(product);
         var byId = pricing.Bom.Lines.ToDictionary(r => r.Line.Id);
         foreach (var line in Lines)
-            if (byId.TryGetValue(line.Id, out var result)) line.ApplyResult(result);
+            if (byId.TryGetValue(line.Id, out var result))
+            {
+                line.ApplyResult(result);
+                line.IsPriceStale = result.Part is { } part && _workspace.IsPriceStale(part);
+            }
 
         var s = pricing.Bom.Summary;
         SummaryText = $"Tam {TrFormat.Money(s.ExactTotal)} · Yaklaşık {TrFormat.Money(s.ApproximateTotal)} · " +

@@ -5,6 +5,7 @@
                     xmlns:comparison="clr-namespace:FiyatHesaplama.ViewModels.Comparison;assembly=FiyatHesaplama.ViewModels"
                     xmlns:bom="clr-namespace:FiyatHesaplama.ViewModels.Bom;assembly=FiyatHesaplama.ViewModels"
                     xmlns:parts="clr-namespace:FiyatHesaplama.ViewModels.Parts;assembly=FiyatHesaplama.ViewModels"
+                    xmlns:backups="clr-namespace:FiyatHesaplama.ViewModels.Backups;assembly=FiyatHesaplama.ViewModels"
                     xmlns:settings="clr-namespace:FiyatHesaplama.ViewModels.Settings;assembly=FiyatHesaplama.ViewModels"
                     xmlns:quotes="clr-namespace:FiyatHesaplama.ViewModels.Quotes;assembly=FiyatHesaplama.ViewModels"
                     xmlns:inventory="clr-namespace:FiyatHesaplama.ViewModels.Inventory;assembly=FiyatHesaplama.ViewModels"
@@ -38,7 +39,7 @@
 
     <DataTemplate DataType="{x:Type settings:AssumptionsPageViewModel}">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="16" MaxWidth="760" HorizontalAlignment="Left">
+            <StackPanel Margin="16" MaxWidth="820" HorizontalAlignment="Left">
                 <TextBlock Text="Genel Varsayımlar" Style="{StaticResource PageTitle}" />
                 <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,12"
                            Text="Bu değerler tüm ürünlerin hesabında kullanılır; değişiklik anında tüm ekranlara yansır." />
@@ -52,8 +53,88 @@
                     <ComboBox Grid.Column="1" ItemsSource="{Binding MarginMethods}" SelectedItem="{Binding SelectedMarginMethod}"
                               DisplayMemberPath="Name" HorizontalAlignment="Left" MinWidth="380" />
                 </Grid>
+
+                <!-- Kur (bölüm 18) -->
+                <TextBlock Text="Güncel kur" Style="{StaticResource SectionTitle}" />
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding RateDateText}" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,12,0" />
+                    <TextBlock Text="⚠ eski" Foreground="#B26A00" VerticalAlignment="Center" Margin="0,0,12,0"
+                               Visibility="{Binding IsRateStale, Converter={StaticResource BoolToVisibility}}" />
+                    <ComboBox ItemsSource="{Binding RateKinds}" SelectedItem="{Binding SelectedRateKind}" DisplayMemberPath="Name"
+                              MinWidth="150" Margin="0,0,8,0" ToolTip="TCMB bülteninden hangi kur alınsın" />
+                    <Button Content="Kuru güncelle (TCMB)…" Command="{Binding UpdateRateCommand}" Style="{StaticResource ToolbarButton}" />
+                    <TextBlock Text="okunuyor…" Style="{StaticResource Hint}" VerticalAlignment="Center"
+                               Visibility="{Binding IsFetchingRate, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
+                           Text="Kur otomatik değiştirilmez: önce eski/yeni kur ve ürün fiyatlarına etkisi gösterilir, onaylarsanız uygulanır ve geçmişe yazılır." />
+                <Expander Header="Kur geçmişi" Margin="0,6,0,0">
+                    <StackPanel Margin="0,6,0,0">
+                        <TextBlock Text="Henüz TCMB'den güncelleme yapılmadı." Style="{StaticResource Hint}"
+                                   Visibility="{Binding RateHistory.Count, Converter={StaticResource EmptyToCollapsed}, ConverterParameter=Invert}" />
+                        <DataGrid ItemsSource="{Binding RateHistory}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+                                  GridLinesVisibility="Horizontal" MaxHeight="240" HorizontalAlignment="Left" CellStyle="{StaticResource SoftSelectionCell}"
+                                  Visibility="{Binding RateHistory.Count, Converter={StaticResource EmptyToCollapsed}}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Kur tarihi" Binding="{Binding Date}" Width="90" />
+                                <DataGridTextColumn Header="Kur" Binding="{Binding Rate}" Width="80" ElementStyle="{StaticResource MoneyCell}" />
+                                <DataGridTextColumn Header="Tür" Binding="{Binding Kind}" Width="100" />
+                                <DataGridTextColumn Header="Kaynak" Binding="{Binding Source}" Width="120" />
+                                <DataGridTextColumn Header="Güncellendi" Binding="{Binding RecordedAt}" Width="120" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Expander>
+
+                <!-- Uyarı eşikleri ve yedek (bölüm 18, 20) -->
+                <TextBlock Text="Uyarılar ve yedekleme" Style="{StaticResource SectionTitle}" />
+                <ItemsControl ItemsSource="{Binding WarningInputs}" />
+
+                <!-- Adet–fiyat tablosu (bölüm 15) -->
+                <TextBlock Text="Adet–fiyat tablosu" Style="{StaticResource SectionTitle}" />
+                <CheckBox Content="Ürün ekranında adet–fiyat tablosunu göster" IsChecked="{Binding ShowQuantityTable}" />
+                <Grid Margin="0,6,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="230" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Adet kademeleri" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1">
+                        <TextBox Text="{Binding QuantityTiersText, UpdateSourceTrigger=PropertyChanged}" Width="240" HorizontalAlignment="Left"
+                                 ToolTip="Noktalı virgül veya virgülle ayırın, ör. 5; 10; 20; 50; 100" />
+                        <TextBlock Text="{Binding QuantityTiersError}" Foreground="{StaticResource ErrorBrush}" FontSize="11"
+                                   Visibility="{Binding QuantityTiersError, Converter={StaticResource EmptyToCollapsed}}" />
+                    </StackPanel>
+                </Grid>
             </StackPanel>
         </ScrollViewer>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type backups:BackupsPageViewModel}">
+        <DockPanel Margin="16">
+            <StackPanel DockPanel.Dock="Top">
+                <TextBlock Text="Yedekler" Style="{StaticResource PageTitle}" />
+                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" TextWrapping="Wrap"
+                           Text="Her açılışta veri dosyasının tarihli bir yedeği alınır; saklanacak yedek sayısı Genel Varsayımlar'dadır. Geri yüklemeden önce mevcut veri ayrıca yedeklenir." />
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                    <Button Content="Şimdi yedekle" Command="{Binding BackupNowCommand}" Style="{StaticResource ToolbarButton}" />
+                    <Button Content="Yedek klasörünü aç" Command="{Binding OpenFolderCommand}" Style="{StaticResource ToolbarButton}" />
+                    <Button Content="Listeyi yenile" Command="{Binding RefreshListCommand}" Style="{StaticResource ToolbarButton}" />
+                    <Button Content="Seçili yedekten geri yükle…" Command="{Binding RestoreCommand}" Style="{StaticResource ToolbarButton}" />
+                </StackPanel>
+                <TextBlock Text="{Binding Status}" Margin="0,0,0,4" />
+                <TextBlock Text="{Binding Folder}" Style="{StaticResource Hint}" Margin="0,0,0,8" />
+            </StackPanel>
+            <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}" AutoGenerateColumns="False" IsReadOnly="True"
+                      HeadersVisibility="Column" GridLinesVisibility="Horizontal" SelectionMode="Single" HorizontalAlignment="Left"
+                      CellStyle="{StaticResource SoftSelectionCell}">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Tarih" Binding="{Binding CreatedAt}" Width="150" />
+                    <DataGridTextColumn Header="Boyut" Binding="{Binding Size}" Width="80" ElementStyle="{StaticResource MoneyCell}" />
+                    <DataGridTextColumn Header="Dosya" Binding="{Binding FileName}" Width="300" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </DockPanel>
     </DataTemplate>
 
     <DataTemplate DataType="{x:Type import:ImportPageViewModel}">

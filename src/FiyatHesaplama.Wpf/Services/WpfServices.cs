@@ -39,3 +39,9 @@ public sealed class WpfUiDispatcher : IUiDispatcher
 {
     public void Post(Action action) => Application.Current.Dispatcher.BeginInvoke(action);
 }
+
+public sealed class WindowsSystemShell : ISystemShell
+{
+    public void OpenFolder(string path) =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true });
+}

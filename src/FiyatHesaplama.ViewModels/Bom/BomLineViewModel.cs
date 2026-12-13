@@ -86,6 +86,7 @@ public sealed partial class BomLineViewModel : ObservableObject
 
     public void ApplyResult(BomLineResult r)
     {
+        PriceDateText = r.Part?.PriceDate is { } d ? $"Fiyat tarihi: {d.ToString("dd.MM.yyyy", TrFormat.Culture)}" : "";
         Package = r.Package;
         Status = r.Status;
         StatusText = StatusName(r.Status);
@@ -105,6 +106,12 @@ public sealed partial class BomLineViewModel : ObservableObject
         LineTotalExclVatText = r.Status == PartMatchType.None ? "" : TrFormat.Money(r.LineTotalExclVat);
         LineTotalInclVatText = r.Status == PartMatchType.None ? "" : TrFormat.Money(r.LineTotalInclVat);
     }
+
+    /// <summary>Eşleşen parçanın fiyatı yaş eşiğinden eski (saat simgesi, bölüm 18). Sayfa ayarlar.</summary>
+    [ObservableProperty] private bool _isPriceStale;
+
+    /// <summary>"Fiyat tarihi: 13.12.2026" (ipucu).</summary>
+    [ObservableProperty] private string _priceDateText = "";
 
     public static string StatusName(PartMatchType status) => status switch
     {

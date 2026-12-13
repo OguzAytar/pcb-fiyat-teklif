@@ -3,6 +3,7 @@ using FiyatHesaplama.Core.Bom;
 using FiyatHesaplama.Core.Domain;
 using FiyatHesaplama.Core.Models;
 using FiyatHesaplama.Core.Pricing;
+using FiyatHesaplama.Core.Rates;
 
 namespace FiyatHesaplama.ViewModels.Services;
 
@@ -35,8 +36,11 @@ public sealed record WorkspaceChangedEventArgs(WorkspaceChangeKind Kind, Guid? P
 /// </list>
 /// Arayüz iş parçacığından kullanılmak üzere tasarlanmıştır (olaylar çağıran iş parçacığında tetiklenir).
 /// </summary>
-public sealed class Workspace(IWorkspaceStore store, IPersistenceScheduler persistence)
+/// <param name="clock">Fiyat tarihi ve yaş uyarıları için "bugün" (testlerde sabit saat).</param>
+public sealed class Workspace(IWorkspaceStore store, IPersistenceScheduler persistence, TimeProvider? clock = null)
 {
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
+
     private readonly List<Product> _products = [];
     private List<Part> _parts = [];
 
@@ -68,9 +72,11 @@ public sealed class Workspace(IWorkspaceStore store, IPersistenceScheduler persi
 
     private void Apply(WorkspaceData data)
     {
+        // Önce kopyala, sonra temizle: data kendi listelerimizden kurulmuş olabilir (ör. ReplaceAll(new(…, Products, …))).
+        var products = data.Products.OrderBy(p => p.SortOrder).ToList();
         Assumptions = data.Assumptions;
         _products.Clear();
-        _products.AddRange(data.Products.OrderBy(p => p.SortOrder));
+        _products.AddRange(products);
         _parts = [.. data.Parts];
         RebuildDerived();
         Raise(WorkspaceChangeKind.All);
@@ -81,6 +87,19 @@ public sealed class Workspace(IWorkspaceStore store, IPersistenceScheduler persi
     /// <summary>Bir ürünü güncel katalog ve varsayımlarla fiyatlar (tüm ekranlar bunu kullanır).</summary>
     public ProductPricing Price(Product product, int? quantityOverride = null) =>
         ProductPricingService.Price(product, Catalog, Assumptions, quantityOverride);
+
+    // ------------------------------------------------------------------ fiyat ve kur yaşı (bölüm 18)
+
+    public DateOnly Today => DateOnly.FromDateTime(_clock.GetLocalNow().Date);
+
+    public bool IsPriceStale(Part part) => PriceAge.IsStale(part, Today, Assumptions.PriceAgeWarningDays);
+
+    /// <summary>Ürünün BOM'unda fiyatı eşikten eski parçalar.</summary>
+    public IReadOnlyList<Part> StalePartsOf(Product product) =>
+        PriceAge.StaleParts(product, Catalog, Today, Assumptions.PriceAgeWarningDays);
+
+    /// <summary>Kurun tarihi eşikten eski ya da bilinmiyor.</summary>
+    public bool IsRateStale => ExchangeRates.IsStale(Assumptions.UsdTryDate, Today, Assumptions.RateAgeWarningDays);
 
     // ------------------------------------------------------------------ varsayımlar
 
@@ -137,6 +156,20 @@ public sealed class Workspace(IWorkspaceStore store, IPersistenceScheduler persi
         return copy;
     }
 
+    /// <summary>"Yeni revizyon olarak kaydet" (bölüm 19): ürünün kopyası yeni BOM ve revizyon adıyla eklenir.</summary>
+    public Product? AddRevision(Guid sourceId, string revision, IReadOnlyList<BomLine> bom)
+    {
+        var source = FindProduct(sourceId);
+        if (source is null) return null;
+
+        var copy = source.NewRevision(revision, bom, NextSortOrder());
+        _products.Add(copy);
+        persistence.Schedule($"product:{copy.Id}", () => store.SaveProduct(copy));
+        RebuildUsage();
+        Raise(WorkspaceChangeKind.ProductList, copy.Id);
+        return copy;
+    }
+
     public void DeleteProduct(Guid id)
     {
         if (_products.RemoveAll(p => p.Id == id) == 0) return;
@@ -151,10 +184,14 @@ public sealed class Workspace(IWorkspaceStore store, IPersistenceScheduler persi
 
     public Part? FindPart(Guid id) => _parts.FirstOrDefault(p => p.Id == id);
 
-    /// <summary>Parçayı ekler veya günceller; katalog yeniden kurulur ve tüm ürünler yeniden fiyatlanır.</summary>
+    /// <summary>
+    /// Parçayı ekler veya günceller; katalog yeniden kurulur ve tüm ürünler yeniden fiyatlanır.
+    /// Fiyat tarihi burada damgalanır: fiyat değiştiyse bugün, değişmediyse eski tarih (bölüm 18).
+    /// </summary>
     public void SavePart(Part part, object? source = null)
     {
         var index = _parts.FindIndex(p => p.Id == part.Id);
+        part = PriceAge.Stamp(part, index >= 0 ? _parts[index] : null, Today);
         if (index >= 0 && _parts[index] == part) return;
         if (index >= 0) _parts[index] = part; else _parts.Add(part);
 

@@ -5,6 +5,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:FiyatHesaplama.ViewModels.Bom;assembly=FiyatHesaplama.ViewModels"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:BomPageViewModel}">
+    <Grid>
     <DockPanel Margin="12">
         <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
             <TextBlock Text="Ürün" VerticalAlignment="Center" Margin="0,0,6,0" />
@@ -43,7 +44,17 @@
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTextColumn Header="Birim fiyat" Binding="{Binding UnitPriceText}" IsReadOnly="True" Width="85" />
+                <DataGridTemplateColumn Header="Birim fiyat" Width="95" IsReadOnly="True">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate DataType="{x:Type vm:BomLineViewModel}">
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" ToolTip="{Binding PriceDateText}">
+                                <TextBlock Text="🕒 " Foreground="#B26A00" ToolTip="Fiyat eski: güncel fiyatı kontrol edin."
+                                           Visibility="{Binding IsPriceStale, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBlock Text="{Binding UnitPriceText}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
                 <DataGridTextColumn Header="Kademe" Binding="{Binding TierText}" IsReadOnly="True" Width="80" />
                 <DataGridTextColumn Header="Satır (KDV hariç)" Binding="{Binding LineTotalExclVatText}" IsReadOnly="True" Width="105" />
                 <DataGridTextColumn Header="Satır (KDV dahil)" Binding="{Binding LineTotalInclVatText}" IsReadOnly="True" Width="105" />
@@ -69,4 +80,50 @@
             </DataGrid.Columns>
         </DataGrid>
     </DockPanel>
+
+    <!-- BOM revizyon karşılaştırması (bölüm 19): KiCad içe aktarımında sayfanın üstünü kaplar. -->
+    <Border Background="#99000000" Visibility="{Binding IsComparing, Converter={StaticResource BoolToVisibility}}">
+        <Border Background="{DynamicResource ApplicationBackgroundBrush}" CornerRadius="6" Padding="16" Margin="40"
+                DataContext="{Binding Comparison}" d:DataContext="{d:DesignInstance vm:BomComparisonViewModel}">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="{Binding Title}" Style="{StaticResource PageTitle}" FontSize="17" />
+                <TextBlock DockPanel.Dock="Top" Text="{Binding SummaryText}" FontWeight="SemiBold" Margin="0,0,0,4" TextWrapping="Wrap" />
+                <TextBlock DockPanel.Dock="Top" Text="{Binding CountsText}" Style="{StaticResource Hint}" Margin="0,0,0,8" />
+                <Border DockPanel.Dock="Top" Style="{StaticResource WarningBanner}" DataContext="{Binding WarningsText}">
+                    <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                </Border>
+
+                <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0" LastChildFill="False">
+                    <TextBlock Text="Yeni revizyon" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBox Text="{Binding NewRevision, UpdateSourceTrigger=PropertyChanged}" Width="90" VerticalAlignment="Center" />
+                    <TextBlock VerticalAlignment="Center" Margin="8,0,0,0" Style="{StaticResource Hint}">
+                        <Run Text="mevcut: " /><Run Text="{Binding CurrentRevision, Mode=OneWay}" />
+                    </TextBlock>
+                    <Button DockPanel.Dock="Right" Content="İptal" Command="{Binding CancelCommand}" Padding="14,4" Margin="6,0,0,0" />
+                    <Button DockPanel.Dock="Right" Content="Yeni revizyon olarak kaydet" Command="{Binding SaveAsNewRevisionCommand}" Padding="14,4" Margin="6,0,0,0"
+                            ToolTip="Ürün kopyalanır; yeni BOM ve revizyon adıyla ayrı ürün olur. Eski ürün olduğu gibi kalır." />
+                    <Button DockPanel.Dock="Right" Content="Mevcut ürünü güncelle" Command="{Binding UpdateExistingCommand}" Padding="14,4"
+                            ToolTip="BOM bu ürünün yerine geçer; anahtarı değişmeyen satırların notları korunur. Taslak teklifler yeni BOM'u izler." />
+                </DockPanel>
+
+                <TextBlock DockPanel.Dock="Top" Text="İki BOM aynı: değişiklik yok." Style="{StaticResource Hint}"
+                           Visibility="{Binding HasChanges, Converter={StaticResource EmptyToCollapsed}, ConverterParameter=Invert}" />
+                <DataGrid ItemsSource="{Binding Rows}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+                          GridLinesVisibility="Horizontal" CellStyle="{StaticResource SoftSelectionCell}">
+                    <DataGrid.RowStyle>
+                        <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                            <Setter Property="Background" Value="{Binding Kind, Converter={StaticResource BomChangeToBrush}}" />
+                        </Style>
+                    </DataGrid.RowStyle>
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Değişim" Binding="{Binding KindText}" Width="100" />
+                        <DataGridTextColumn Header="Ref" Binding="{Binding Ref}" Width="90" />
+                        <DataGridTextColumn Header="Eski" Binding="{Binding Old}" Width="*" />
+                        <DataGridTextColumn Header="Yeni" Binding="{Binding New}" Width="*" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+        </Border>
+    </Border>
+    </Grid>
 </UserControl>

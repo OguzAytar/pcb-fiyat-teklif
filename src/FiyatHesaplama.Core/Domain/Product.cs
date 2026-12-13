@@ -44,6 +44,20 @@ public sealed record Product
         Bom = Bom.Select(l => l with { Id = Guid.NewGuid() }).ToList(),
     };
 
+    /// <summary>
+    /// "Yeni revizyon olarak kaydet" (bölüm 19): girdiler ve iskonto aynı, BOM ve revizyon yeni, kimlikler yeni.
+    /// Ad eski revizyonla bitiyorsa revizyon kısmı değiştirilir ("Kart V03" → "Kart V04"), değilse sona eklenir.
+    /// </summary>
+    public Product NewRevision(string revision, IReadOnlyList<BomLine> bom, int sortOrder)
+    {
+        revision = revision.Trim();
+        var baseName = Revision.Length > 0 && Name.EndsWith(Revision, StringComparison.OrdinalIgnoreCase)
+            ? Name[..^Revision.Length].TrimEnd()
+            : Name;
+        var copy = Duplicate($"{baseName} {revision}".Trim(), sortOrder);
+        return copy with { Revision = revision, Bom = bom.Select(l => l with { Id = Guid.NewGuid() }).ToList() };
+    }
+
     /// <summary>Yeni ürün için varsayılan girdiler (sade, hesaplanabilir başlangıç).</summary>
     public static Product CreateNew(string name, int sortOrder) => new()
     {

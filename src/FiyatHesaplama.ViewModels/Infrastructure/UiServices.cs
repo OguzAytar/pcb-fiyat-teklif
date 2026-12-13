@@ -29,3 +29,9 @@ public interface IUiDispatcher
 {
     void Post(Action action);
 }
+
+/// <summary>İşletim sistemi kabuğu: klasörü dosya gezgininde açma (bölüm 20 "Yedek klasörünü aç").</summary>
+public interface ISystemShell
+{
+    void OpenFolder(string path);
+}

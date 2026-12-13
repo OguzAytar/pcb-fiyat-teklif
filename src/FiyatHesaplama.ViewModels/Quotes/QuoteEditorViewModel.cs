@@ -292,6 +292,11 @@ public sealed partial class QuoteEditorViewModel : ObservableObject, IDisposable
         ShowTotals(pricing.Totals);
     }
 
+    /// <summary>Taslak teklifin ürünlerinde fiyatı eski farklı parça sayısı.</summary>
+    private int StalePriceCount() =>
+        Quote.Lines.Select(l => _workspace.FindProduct(l.ProductId)).OfType<Core.Domain.Product>()
+            .SelectMany(_workspace.StalePartsOf).DistinctBy(p => p.Id).Count();
+
     private void ShowTotals(QuoteTotals t)
     {
         BasketDiscount.UpdatePrice(t.SubtotalInclVat);
@@ -310,6 +315,8 @@ public sealed partial class QuoteEditorViewModel : ObservableObject, IDisposable
         if (t.Level == MarginLevel.Loss) warnings.Add("ZARAR: sepet kârı negatif.");
         else if (t.BelowLowestLineMargin) warnings.Add("Sepet iskontosu, kâr oranını en düşük satırın marjının altına indiriyor.");
         else if (t.Level == MarginLevel.BelowMinimum) warnings.Add("Sepet marjı minimum marj eşiğinin altında.");
+        if (IsEditable && StalePriceCount() is > 0 and var stale)   // gönderilmiş teklifte fiyatlar donmuştur (bölüm 18)
+            warnings.Add($"Satırlardaki ürünlerde fiyatı {_workspace.Assumptions.PriceAgeWarningDays} günden eski {stale} parça var.");
         Warning = warnings.Count == 0 ? null : string.Join(" ", warnings);
     }
 

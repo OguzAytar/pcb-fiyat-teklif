@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using FiyatHesaplama.Core.Bom;
+using FiyatHesaplama.Core.Formatting;
 using FiyatHesaplama.ViewModels.Bom;
 using FiyatHesaplama.ViewModels.Infrastructure;
 using FiyatHesaplama.ViewModels.Services;
@@ -146,7 +147,9 @@ public sealed partial class PartsPageViewModel : PageViewModel,
     private void OnPartEdited(object? sender, EventArgs e)
     {
         var vm = (PartViewModel)sender!;
-        if (!vm.HasError) _workspace.SavePart(vm.ToPart(), this);
+        if (vm.HasError || _workspace.FindPart(vm.Id) is not { } original) return;
+        _workspace.SavePart(vm.ToPart(original), this);
+        ShowPriceAge(vm);   // kendi kaydımızda satırlar yeniden kurulmaz: tarihi elle tazele
     }
 
     /// <summary>Kullanım sayıları, tekrar eden anahtarlar ve sayaç metni.</summary>
@@ -159,12 +162,20 @@ public sealed partial class PartsPageViewModel : PageViewModel,
         {
             p.UsageCount = _workspace.PartUsage.GetValueOrDefault(p.Key);
             p.IsDuplicateKey = duplicates.Contains(p.Key);
+            ShowPriceAge(p);
         }
 
         Warning = duplicates.Count > 0
             ? $"Tekrar eden anahtar: {string.Join(", ", duplicates)}. BOM yalnızca ilk kaydı kullanır."
             : null;
         UpdateCount();
+    }
+
+    private void ShowPriceAge(PartViewModel vm)
+    {
+        if (_workspace.FindPart(vm.Id) is not { } part) return;
+        vm.PriceDateText = part.PriceDate?.ToString("dd.MM.yyyy", TrFormat.Culture) ?? "";
+        vm.IsPriceStale = _workspace.IsPriceStale(part);
     }
 
     private void ApplyFilter()

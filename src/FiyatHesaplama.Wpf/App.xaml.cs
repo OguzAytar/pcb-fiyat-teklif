@@ -8,6 +8,8 @@ using FiyatHesaplama.Core.Abstractions;
 using FiyatHesaplama.Core.Formatting;
 using FiyatHesaplama.Data;
 using FiyatHesaplama.Interop.Excel;
+using FiyatHesaplama.Interop.Rates;
+using FiyatHesaplama.ViewModels.Backups;
 using FiyatHesaplama.ViewModels;
 using FiyatHesaplama.ViewModels.Bom;
 using FiyatHesaplama.ViewModels.Comparison;
@@ -61,6 +63,9 @@ public partial class App : Application
             _services.GetRequiredService<InventoryBook>().Load();
             _services.GetRequiredService<QuoteBook>().Load();   // teklifler ürünlere ve stoğa bakar: en son
 
+            // Açılış yedeği (bölüm 20): saklama sayısı varsayımlardan okunduğu için veri yüklendikten sonra.
+            _services.GetRequiredService<BackupsPageViewModel>().RunStartupBackup();
+
             var window = new MainWindow { DataContext = _services.GetRequiredService<ShellViewModel>() };
             MainWindow = window;
             window.Show();
@@ -97,6 +102,11 @@ public partial class App : Application
         services.AddSingleton<IStockCountReader, ClosedXmlStockCountReader>();
         services.AddSingleton<IRequirementExporter, ClosedXmlRequirementExporter>();
         services.AddSingleton<IWorkbookImporter, ClosedXmlWorkbookImporter>();
+        services.AddSingleton<IExchangeRateStore, SqliteExchangeRateStore>();
+        services.AddSingleton<IBackupService>(sp =>
+            new SqliteBackupService(sp.GetRequiredService<SqliteDatabase>(), sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton(_ => new System.Net.Http.HttpClient());
+        services.AddSingleton<IExchangeRateSource, TcmbExchangeRateSource>();
 
         // Uygulama durumu
         services.AddSingleton(_ => new DebouncedPersistence());
@@ -113,6 +123,7 @@ public partial class App : Application
         services.AddSingleton<IDialogService, WpfDialogService>();
         services.AddSingleton<IFilePickerService, WpfFilePickerService>();
         services.AddSingleton<IUiDispatcher, WpfUiDispatcher>();
+        services.AddSingleton<ISystemShell, WindowsSystemShell>();
 
         // Sayfalar (uygulama boyunca tek örnek: sekme değişince durum korunur)
         services.AddSingleton<ProductsPageViewModel>();
@@ -124,6 +135,7 @@ public partial class App : Application
         services.AddSingleton<PartsPageViewModel>();
         services.AddSingleton<AssumptionsPageViewModel>();
         services.AddSingleton<ImportPageViewModel>();
+        services.AddSingleton<BackupsPageViewModel>();
         services.AddSingleton<ShellViewModel>();
 
         return services;

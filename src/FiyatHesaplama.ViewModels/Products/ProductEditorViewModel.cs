@@ -11,6 +11,9 @@ using FiyatHesaplama.ViewModels.Services;
 
 namespace FiyatHesaplama.ViewModels.Products;
 
+/// <summary>Adet–fiyat tablosunda bir kademe (gösterim, bölüm 15).</summary>
+public sealed record QuantityRow(int Quantity, string UnitCost, string PriceExclVat, string PriceInclVat, string Difference, bool IsOwnQuantity);
+
 /// <summary>
 /// Seçili ürünün editörü: girdiler (mavi), hesap adımları (gri), iskonto ve marj analizi.
 /// Girdi değişince: geçerliyse Workspace'e yazılır → Workspace.Changed → <see cref="Recalculate"/> (canlı güncelleme).
@@ -68,6 +71,17 @@ public sealed partial class ProductEditorViewModel : ObservableObject, IDisposab
     /// <summary>Sarı uyarı: fiyatsız BOM satırı varsa (bölüm 9).</summary>
     [ObservableProperty]
     private string? _warning;
+
+    /// <summary>Saat uyarısı: BOM'da fiyatı eski parça var (bölüm 18).</summary>
+    [ObservableProperty]
+    private string? _stalePriceWarning;
+
+    /// <summary>Genel Varsayımlar'da "Adet–fiyat tablosunu göster" açık mı (bölüm 15).</summary>
+    [ObservableProperty]
+    private bool _showQuantityTable;
+
+    /// <summary>Kademe tablosu. Temel fiyat DEĞİLDİR; ürün fiyatı her zaman kendi adediyle hesaplanır.</summary>
+    public ObservableCollection<QuantityRow> QuantityRows { get; } = [];
 
     /// <summary>Kırmızı hata: hesap yapılamıyor (ör. adet 0).</summary>
     [ObservableProperty]
@@ -156,7 +170,14 @@ public sealed partial class ProductEditorViewModel : ObservableObject, IDisposab
         _inputsByField[nameof(ProductInputs.PcbUnitPriceUsd)].Hint =
             pricing.Cost is { } c ? $"= {TrFormat.Money(c.PcbUnitPriceTry)} TRY/kart (kur {TrFormat.Rate(_workspace.Assumptions.UsdTry)})" : null;
 
+        var stale = _workspace.StalePartsOf(product);
+        StalePriceWarning = stale.Count > 0
+            ? $"{stale.Count} parçanın fiyatı {_workspace.Assumptions.PriceAgeWarningDays} günden eski: " +
+              string.Join(", ", stale.Take(5).Select(p => p.Value)) + (stale.Count > 5 ? " …" : "")
+            : null;
+
         RebuildResults(pricing);
+        RebuildQuantityTable(product);
         Discount.UpdatePrice(pricing.Cost?.PriceInclVat);
         UpdateMargin(pricing.Margin);
     }
@@ -170,6 +191,22 @@ public sealed partial class ProductEditorViewModel : ObservableObject, IDisposab
             foreach (var row in section)
                 Results.Add(new ResultRow(row.Label, PricingRows.Format(row.Value(pricing), row.Format), row.Unit,
                     row.Emphasis, row.Tag?.Invoke(pricing)));
+        }
+    }
+
+    private void RebuildQuantityTable(Product product)
+    {
+        var a = _workspace.Assumptions;
+        ShowQuantityTable = a.ShowQuantityTable;
+        QuantityRows.Clear();
+        if (!a.ShowQuantityTable) return;   // kapalıyken her kademe için BOM yeniden fiyatlanmasın
+
+        var quantities = a.QuantityTiers.Values.Append(product.Inputs.Quantity);   // kendi adedi de satır olarak
+        foreach (var r in QuantityPriceTable.Build(product, _workspace.Catalog, a, quantities))
+        {
+            var diff = r.DifferenceFromOwn is { } d && !r.IsOwnQuantity ? (d > 0 ? "+" : "") + TrFormat.Percent(d) : "";
+            QuantityRows.Add(new QuantityRow(r.Quantity, TrFormat.Money(r.UnitCost), TrFormat.Money(r.PriceExclVat),
+                TrFormat.Money(r.PriceInclVat), diff, r.IsOwnQuantity));
         }
     }
 

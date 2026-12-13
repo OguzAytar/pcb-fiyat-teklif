@@ -45,6 +45,7 @@ public sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspaceSt
         cmd.CommandText = "SELECT * FROM settings WHERE id = 1";
         using var r = cmd.ExecuteReader();
         if (!r.Read()) return Assumptions.Default;
+        var d = Assumptions.Default;   // NULL sütun = varsayılan (migration 4 öncesi kayıt)
 
         return new Assumptions
         {
@@ -55,6 +56,13 @@ public sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspaceSt
             FreeShippingThresholdInclVat = ReadDecimal(r, "free_shipping_threshold"),
             MaterialShippingFee = ReadDecimal(r, "material_shipping_fee"),
             MinimumMarginWarning = ReadDecimal(r, "minimum_margin_warning"),
+            UsdTryDate = ReadNullableDate(r, "usd_try_date"),
+            RateKind = ReadNullableString(r, "rate_kind") is { } kind ? Enum.Parse<ExchangeRateKind>(kind) : d.RateKind,
+            PriceAgeWarningDays = ReadNullableInt(r, "price_age_days") ?? d.PriceAgeWarningDays,
+            RateAgeWarningDays = ReadNullableInt(r, "rate_age_days") ?? d.RateAgeWarningDays,
+            ShowQuantityTable = (ReadNullableInt(r, "show_quantity_table") ?? 0) != 0,
+            QuantityTiers = QuantityTiers.TryParse(ReadNullableString(r, "quantity_tiers"), out var tiers, out _) ? tiers : d.QuantityTiers,
+            BackupKeepCount = ReadNullableInt(r, "backup_keep") ?? d.BackupKeepCount,
         };
     }
 
@@ -151,6 +159,7 @@ public sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspaceSt
                     Manufacturer = ReadString(r, "manufacturer"),
                     Description = ReadString(r, "description"),
                     UnitPrice = ReadNullableDecimal(r, "unit_price"),
+                    PriceDate = ReadNullableDate(r, "price_date"),
                     MatchType = ReadEnum<PartMatchType>(r, "match_type"),
                     MinimumOrderQuantity = ReadInt(r, "moq"),
                     OrderMultiple = ReadInt(r, "order_multiple"),
@@ -169,18 +178,29 @@ public sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspaceSt
     private static void WriteAssumptions(SqliteConnection c, SqliteTransaction tx, Assumptions a) => Exec(c, tx,
         """
         INSERT INTO settings (id, vat_rate, margin_method, hidden_cost_rate, usd_try,
-                              free_shipping_threshold, material_shipping_fee, minimum_margin_warning)
-        VALUES (1, $vat, $method, $hidden, $usd, $threshold, $fee, $minMargin)
+                              free_shipping_threshold, material_shipping_fee, minimum_margin_warning,
+                              usd_try_date, rate_kind, price_age_days, rate_age_days, show_quantity_table,
+                              quantity_tiers, backup_keep)
+        VALUES (1, $vat, $method, $hidden, $usd, $threshold, $fee, $minMargin,
+                $usdDate, $rateKind, $priceAge, $rateAge, $showTable, $tiers, $backupKeep)
         ON CONFLICT(id) DO UPDATE SET
             vat_rate = excluded.vat_rate, margin_method = excluded.margin_method,
             hidden_cost_rate = excluded.hidden_cost_rate, usd_try = excluded.usd_try,
             free_shipping_threshold = excluded.free_shipping_threshold,
             material_shipping_fee = excluded.material_shipping_fee,
-            minimum_margin_warning = excluded.minimum_margin_warning
+            minimum_margin_warning = excluded.minimum_margin_warning,
+            usd_try_date = excluded.usd_try_date, rate_kind = excluded.rate_kind,
+            price_age_days = excluded.price_age_days, rate_age_days = excluded.rate_age_days,
+            show_quantity_table = excluded.show_quantity_table, quantity_tiers = excluded.quantity_tiers,
+            backup_keep = excluded.backup_keep
         """,
         ("$vat", Decimal(a.VatRate)), ("$method", a.MarginMethod.ToString()), ("$hidden", Decimal(a.HiddenCostRate)),
         ("$usd", Decimal(a.UsdTry)), ("$threshold", Decimal(a.FreeShippingThresholdInclVat)),
-        ("$fee", Decimal(a.MaterialShippingFee)), ("$minMargin", Decimal(a.MinimumMarginWarning)));
+        ("$fee", Decimal(a.MaterialShippingFee)), ("$minMargin", Decimal(a.MinimumMarginWarning)),
+        ("$usdDate", NullableDate(a.UsdTryDate)), ("$rateKind", a.RateKind.ToString()),
+        ("$priceAge", a.PriceAgeWarningDays), ("$rateAge", a.RateAgeWarningDays),
+        ("$showTable", a.ShowQuantityTable ? 1 : 0), ("$tiers", a.QuantityTiers.ToString()),
+        ("$backupKeep", a.BackupKeepCount));
 
     private static void WriteProduct(SqliteConnection c, SqliteTransaction tx, Product p)
     {
@@ -222,15 +242,15 @@ public sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspaceSt
         Exec(c, tx,
             """
             INSERT OR REPLACE INTO parts (id, value, package, ozdisan_code, manufacturer, description,
-                unit_price, match_type, moq, order_multiple, note, critical_level, location)
+                unit_price, match_type, moq, order_multiple, note, critical_level, location, price_date)
             VALUES ($id, $value, $package, $code, $manufacturer, $description, $price, $match, $moq, $multiple, $note,
-                $critical, $location)
+                $critical, $location, $priceDate)
             """,
             ("$id", p.Id.ToString()), ("$value", p.Value), ("$package", p.Package), ("$code", p.OzdisanCode),
             ("$manufacturer", p.Manufacturer), ("$description", p.Description),
             ("$price", NullableDecimal(p.UnitPrice)), ("$match", p.MatchType.ToString()),
             ("$moq", p.MinimumOrderQuantity), ("$multiple", p.OrderMultiple), ("$note", p.Note),
-            ("$critical", p.CriticalLevel), ("$location", p.Location));
+            ("$critical", p.CriticalLevel), ("$location", p.Location), ("$priceDate", NullableDate(p.PriceDate)));
 
         Exec(c, tx, "DELETE FROM part_price_breaks WHERE part_id = $id", ("$id", p.Id.ToString()));
         foreach (var b in p.PriceBreaks)
