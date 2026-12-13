@@ -81,6 +81,47 @@ internal static class SchemaMigrator
             PRIMARY KEY (part_id, min_quantity)
         );
         """,
+
+        // 2: Teklifler / sepet (aşama 3). Snapshot sütunları taslakta NULL'dur.
+        // quote_lines.product_id bilerek yabancı anahtar DEĞİL: ürün silinse de gönderilmiş teklif yaşar.
+        """
+        CREATE TABLE quotes (
+            id                        TEXT PRIMARY KEY,
+            number                    TEXT NOT NULL UNIQUE,
+            customer                  TEXT NOT NULL,
+            date                      TEXT NOT NULL,
+            valid_until               TEXT NULL,
+            note                      TEXT NOT NULL,
+            status                    TEXT NOT NULL,
+            basket_discount_mode      TEXT NOT NULL,
+            basket_discount_value     TEXT NOT NULL,
+            snapshot_at               TEXT NULL,
+            snap_vat_rate             TEXT NULL,
+            snap_margin_method        TEXT NULL,
+            snap_hidden_cost_rate     TEXT NULL,
+            snap_usd_try              TEXT NULL,
+            snap_free_shipping        TEXT NULL,
+            snap_shipping_fee         TEXT NULL,
+            snap_minimum_margin       TEXT NULL
+        );
+
+        CREATE TABLE quote_lines (
+            id                        TEXT PRIMARY KEY,
+            quote_id                  TEXT NOT NULL REFERENCES quotes(id) ON DELETE CASCADE,
+            sort_order                INTEGER NOT NULL,
+            product_id                TEXT NOT NULL,
+            quantity                  INTEGER NOT NULL,
+            discount_mode             TEXT NOT NULL,
+            discount_value            TEXT NOT NULL,
+            note                      TEXT NOT NULL,
+            snap_product_name         TEXT NULL,
+            snap_unit_cost            TEXT NULL,
+            snap_unit_price_excl_vat  TEXT NULL,
+            snap_unit_price_incl_vat  TEXT NULL,
+            snap_discounted_price     TEXT NULL
+        );
+        CREATE INDEX ix_quote_lines_quote ON quote_lines(quote_id, sort_order);
+        """,
     ];
 
     public static int LatestVersion => Migrations.Length;

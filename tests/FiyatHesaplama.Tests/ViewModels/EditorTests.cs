@@ -1,6 +1,7 @@
 using FiyatHesaplama.Core.Bom;
 using FiyatHesaplama.Core.Models;
 using FiyatHesaplama.Core.Pricing;
+using FiyatHesaplama.ViewModels.Shared;
 using FiyatHesaplama.ViewModels.Comparison;
 using FiyatHesaplama.ViewModels.Products;
 using FiyatHesaplama.ViewModels.Services;

@@ -40,4 +40,13 @@ internal static class DbConvert
             cmd.Parameters.AddWithValue(name, value ?? DBNull.Value);
         return cmd;
     }
+
+    /// <summary>Tek bir komutu işlem içinde çalıştırır.</summary>
+    public static void Exec(SqliteConnection c, SqliteTransaction tx, string sql, params (string, object?)[] parameters)
+    {
+        using var cmd = c.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = sql;
+        cmd.With(parameters).ExecuteNonQuery();
+    }
 }

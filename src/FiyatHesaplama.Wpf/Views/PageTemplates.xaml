@@ -6,6 +6,7 @@
                     xmlns:bom="clr-namespace:FiyatHesaplama.ViewModels.Bom;assembly=FiyatHesaplama.ViewModels"
                     xmlns:parts="clr-namespace:FiyatHesaplama.ViewModels.Parts;assembly=FiyatHesaplama.ViewModels"
                     xmlns:settings="clr-namespace:FiyatHesaplama.ViewModels.Settings;assembly=FiyatHesaplama.ViewModels"
+                    xmlns:quotes="clr-namespace:FiyatHesaplama.ViewModels.Quotes;assembly=FiyatHesaplama.ViewModels"
                     xmlns:import="clr-namespace:FiyatHesaplama.ViewModels.Import;assembly=FiyatHesaplama.ViewModels">
 
     <!--
@@ -17,6 +18,9 @@
     </DataTemplate>
     <DataTemplate DataType="{x:Type comparison:ComparisonPageViewModel}">
         <v:ComparisonView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type quotes:QuotesPageViewModel}">
+        <v:QuotesView />
     </DataTemplate>
     <DataTemplate DataType="{x:Type bom:BomPageViewModel}">
         <v:BomView />

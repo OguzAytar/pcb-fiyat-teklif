@@ -4,10 +4,11 @@ using FiyatHesaplama.Core.Domain;
 using FiyatHesaplama.Core.Pricing;
 using FiyatHesaplama.ViewModels.Infrastructure;
 
-namespace FiyatHesaplama.ViewModels.Products;
+namespace FiyatHesaplama.ViewModels.Shared;
 
 /// <summary>
-/// Üç alanlı iskonto editörü (prompt.md bölüm 6): İskonto %, İskonto tutarı, İskontolu fiyat.
+/// Üç alanlı iskonto editörü (prompt.md bölüm 6 ve 11): İskonto %, İskonto tutarı, İskontolu fiyat.
+/// Ürün ekranında, teklif satırlarında ve sepet genelinde (üçüncü alan "Hedef genel toplam") aynı sınıf kullanılır.
 /// Kullanıcı hangi alana yazarsa o alan "sabitlenen" olur; diğer ikisi ondan hesaplanır.
 /// Fiyat değiştiğinde (ör. adet ya da marj değişti) sabitlenen alan korunur, diğerleri yeniden hesaplanır.
 /// </summary>
@@ -16,8 +17,12 @@ public sealed partial class DiscountEditorViewModel : ObservableObject
     private decimal? _priceInclVat;
     private bool _isRefreshing;
 
-    public DiscountEditorViewModel()
+    /// <param name="amountLabel">İkinci alanın etiketi (ör. "İskonto tutarı (TRY/kart)").</param>
+    /// <param name="priceLabel">Üçüncü alanın etiketi (ör. "İskontolu fiyat (KDV dahil)" ya da "Hedef genel toplam").</param>
+    public DiscountEditorViewModel(string amountLabel = "İskonto tutarı (TRY/kart)", string priceLabel = "İskontolu fiyat (KDV dahil)")
     {
+        AmountLabel = amountLabel;
+        PriceLabel = priceLabel;
         Percent = new NumericInput(NumericKind.Percent);
         Amount = new NumericInput(NumericKind.Money);
         DiscountedPrice = new NumericInput(NumericKind.Money);
@@ -27,6 +32,9 @@ public sealed partial class DiscountEditorViewModel : ObservableObject
         DiscountedPrice.Edited += (_, _) => OnUserEdited(DiscountMode.TargetPrice, DiscountedPrice);
         Refresh();
     }
+
+    public string AmountLabel { get; }
+    public string PriceLabel { get; }
 
     public NumericInput Percent { get; }
     public NumericInput Amount { get; }
@@ -60,7 +68,22 @@ public sealed partial class DiscountEditorViewModel : ObservableObject
         Refresh();
     }
 
-    [RelayCommand]
+    /// <summary>Salt okunur (ör. fiyatları dondurulmuş teklif): alanlar kilitlenir, "kaldır" komutu devre dışı kalır.</summary>
+    public bool IsReadOnly
+    {
+        get => Percent.IsReadOnly;
+        set
+        {
+            if (value == IsReadOnly) return;
+            Percent.IsReadOnly = Amount.IsReadOnly = DiscountedPrice.IsReadOnly = value;
+            OnPropertyChanged();
+            ClearCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    private bool CanClear() => !IsReadOnly;
+
+    [RelayCommand(CanExecute = nameof(CanClear))]
     private void Clear()
     {
         Setting = DiscountSetting.None;

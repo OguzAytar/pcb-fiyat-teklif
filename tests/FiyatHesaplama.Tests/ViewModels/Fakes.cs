@@ -86,3 +86,23 @@ public static class TestWorkspace
         return (workspace, store, product, part);
     }
 }
+
+/// <summary>Bellekte teklif deposu.</summary>
+public sealed class InMemoryQuoteStore : FiyatHesaplama.Core.Abstractions.IQuoteStore
+{
+    public Dictionary<Guid, FiyatHesaplama.Core.Quotes.Quote> Saved { get; } = [];
+
+    public IReadOnlyList<FiyatHesaplama.Core.Quotes.Quote> LoadQuotes() => [.. Saved.Values];
+
+    public void SaveQuote(FiyatHesaplama.Core.Quotes.Quote quote) => Saved[quote.Id] = quote;
+
+    public void DeleteQuote(Guid quoteId) => Saved.Remove(quoteId);
+}
+
+/// <summary>Sabit saat: teklif tarihi ve numarası testte belirli olsun.</summary>
+public sealed class FixedClock(DateTimeOffset now) : TimeProvider
+{
+    public override DateTimeOffset GetUtcNow() => now;
+
+    public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+}

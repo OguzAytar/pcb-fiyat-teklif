@@ -4,6 +4,7 @@ using System.Windows.Data;
 using System.Windows.Media;
 using FiyatHesaplama.Core.Bom;
 using FiyatHesaplama.Core.Pricing;
+using FiyatHesaplama.Core.Quotes;
 using FiyatHesaplama.ViewModels.Bom;
 
 namespace FiyatHesaplama.Wpf.Converters;
@@ -21,6 +22,8 @@ public static class Palette
     public static readonly Brush Ok = Freeze(Color.FromRgb(0x1E, 0x7E, 0x34));
     public static readonly Brush Warning = Freeze(Color.FromRgb(0xB2, 0x6A, 0x00));
     public static readonly Brush Loss = Freeze(Color.FromRgb(0xC6, 0x28, 0x28));
+    public static readonly Brush Info = Freeze(Color.FromRgb(0xD6, 0xE4, 0xF7));        // Gönderildi: mavi
+    public static readonly Brush Muted = Freeze(Color.FromRgb(0xE4, 0xE4, 0xE4));       // İptal: gri
 
     private static Brush Freeze(Color color)
     {
@@ -63,6 +66,21 @@ public sealed class MarginLevelToBrushConverter : IValueConverter
         MarginLevel.BelowMinimum => Palette.Warning,
         MarginLevel.Loss => Palette.Loss,
         _ => Brushes.Gray,
+    };
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
+}
+
+/// <summary>Teklif durumu → rozet zemin rengi.</summary>
+public sealed class QuoteStatusToBrushConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value switch
+    {
+        QuoteStatus.Draft => Palette.Estimated,
+        QuoteStatus.Sent => Palette.Info,
+        QuoteStatus.Approved or QuoteStatus.Produced => Palette.Exact,
+        QuoteStatus.Cancelled => Palette.Muted,
+        _ => Brushes.Transparent,
     };
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;

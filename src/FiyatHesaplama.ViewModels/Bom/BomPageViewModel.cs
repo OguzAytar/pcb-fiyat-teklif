@@ -4,13 +4,12 @@ using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using FiyatHesaplama.Core.Bom;
 using FiyatHesaplama.Core.Formatting;
+using FiyatHesaplama.ViewModels.Shared;
 using FiyatHesaplama.ViewModels.Infrastructure;
 using FiyatHesaplama.ViewModels.Parts;
 using FiyatHesaplama.ViewModels.Services;
 
 namespace FiyatHesaplama.ViewModels.Bom;
-
-public sealed record ProductOption(Guid Id, string Name);
 
 /// <summary>
 /// BOM sayfası (prompt.md bölüm 7): seçili ürünün malzeme satırları, eşleştirme sonucu ve özetler.

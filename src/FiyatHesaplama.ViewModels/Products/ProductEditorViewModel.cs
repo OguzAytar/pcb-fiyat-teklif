@@ -4,6 +4,7 @@ using FiyatHesaplama.Core.Domain;
 using FiyatHesaplama.Core.Formatting;
 using FiyatHesaplama.Core.Models;
 using FiyatHesaplama.Core.Pricing;
+using FiyatHesaplama.ViewModels.Shared;
 using FiyatHesaplama.ViewModels.Infrastructure;
 using FiyatHesaplama.ViewModels.Presentation;
 using FiyatHesaplama.ViewModels.Services;

@@ -17,19 +17,19 @@ public sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspaceSt
         return new WorkspaceData(LoadAssumptions(c), LoadProducts(c), LoadParts(c));
     }
 
-    public void SaveAssumptions(Assumptions a) => InTransaction((c, tx) => WriteAssumptions(c, tx, a));
+    public void SaveAssumptions(Assumptions a) => database.InTransaction((c, tx) => WriteAssumptions(c, tx, a));
 
-    public void SaveProduct(Product product) => InTransaction((c, tx) => WriteProduct(c, tx, product));
+    public void SaveProduct(Product product) => database.InTransaction((c, tx) => WriteProduct(c, tx, product));
 
     public void DeleteProduct(Guid productId) =>
-        InTransaction((c, tx) => Exec(c, tx, "DELETE FROM products WHERE id = $id", ("$id", productId.ToString())));
+        database.InTransaction((c, tx) => Exec(c, tx, "DELETE FROM products WHERE id = $id", ("$id", productId.ToString())));
 
-    public void SavePart(Part part) => InTransaction((c, tx) => WritePart(c, tx, part));
+    public void SavePart(Part part) => database.InTransaction((c, tx) => WritePart(c, tx, part));
 
     public void DeletePart(Guid partId) =>
-        InTransaction((c, tx) => Exec(c, tx, "DELETE FROM parts WHERE id = $id", ("$id", partId.ToString())));
+        database.InTransaction((c, tx) => Exec(c, tx, "DELETE FROM parts WHERE id = $id", ("$id", partId.ToString())));
 
-    public void ReplaceAll(WorkspaceData data) => InTransaction((c, tx) =>
+    public void ReplaceAll(WorkspaceData data) => database.InTransaction((c, tx) =>
     {
         Exec(c, tx, "DELETE FROM products; DELETE FROM parts;");   // BOM ve kademeler CASCADE ile silinir
         WriteAssumptions(c, tx, data.Assumptions);
@@ -232,23 +232,5 @@ public sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspaceSt
         foreach (var b in p.PriceBreaks)
             Exec(c, tx, "INSERT INTO part_price_breaks (part_id, min_quantity, unit_price) VALUES ($id, $min, $price)",
                 ("$id", p.Id.ToString()), ("$min", b.MinQuantity), ("$price", Decimal(b.UnitPrice)));
-    }
-
-    // ---------------------------------------------------------------- yardımcılar
-
-    private void InTransaction(Action<SqliteConnection, SqliteTransaction> work)
-    {
-        using var c = database.Open();
-        using var tx = c.BeginTransaction();
-        work(c, tx);
-        tx.Commit();
-    }
-
-    private static void Exec(SqliteConnection c, SqliteTransaction tx, string sql, params (string, object?)[] parameters)
-    {
-        using var cmd = c.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = sql;
-        cmd.With(parameters).ExecuteNonQuery();
     }
 }

@@ -1,0 +1,321 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using FiyatHesaplama.Core.Formatting;
+using FiyatHesaplama.Core.Pricing;
+using FiyatHesaplama.Core.Quotes;
+using FiyatHesaplama.ViewModels.Infrastructure;
+using FiyatHesaplama.ViewModels.Services;
+using FiyatHesaplama.ViewModels.Shared;
+
+namespace FiyatHesaplama.ViewModels.Quotes;
+
+/// <summary>
+/// Tek bir teklifin editörü (prompt.md bölüm 11): başlık, satırlar, sepet iskontosu, toplamlar ve durum akışı.
+/// <para>
+/// Veri akışı tek yönlüdür: kullanıcı değişikliği → <see cref="QuoteBook.Update"/> → Changed olayı → <see cref="Refresh"/>.
+/// Editör kendi yaptığı değişiklikte (Source == this) girdileri yeniden yüklemez, yalnızca sonuçları yeniler;
+/// böylece kullanıcı yazarken kutuların metni değişmez.
+/// </para>
+/// </summary>
+public sealed partial class QuoteEditorViewModel : ObservableObject, IDisposable
+{
+    private readonly QuoteBook _book;
+    private readonly Workspace _workspace;
+    private readonly IDialogService _dialogs;
+    private bool _isLoading;
+
+    public QuoteEditorViewModel(Guid quoteId, QuoteBook book, Workspace workspace, IDialogService dialogs)
+    {
+        QuoteId = quoteId;
+        _book = book;
+        _workspace = workspace;
+        _dialogs = dialogs;
+
+        BasketDiscount = new DiscountEditorViewModel("İskonto tutarı (TL)", "Hedef genel toplam (KDV dahil)");
+        BasketDiscount.SettingChanged += (_, _) => Save(q => q with { BasketDiscount = BasketDiscount.Setting });
+        AddQuantity = new NumericInput(NumericKind.Integer, 1);
+
+        _book.Changed += OnBookChanged;
+        RebuildProductOptions();
+        Reload();
+    }
+
+    public Guid QuoteId { get; }
+
+    public ObservableCollection<QuoteLineViewModel> Lines { get; } = [];
+
+    public ObservableCollection<ProductOption> ProductOptions { get; } = [];
+
+    public DiscountEditorViewModel BasketDiscount { get; }
+
+    /// <summary>Yeni satır eklerken kullanılacak adet.</summary>
+    public NumericInput AddQuantity { get; }
+
+    private Quote Quote => _book.Find(QuoteId) ?? throw new InvalidOperationException("Teklif bulunamadı.");
+
+    // ------------------------------------------------------------ başlık
+
+    [ObservableProperty] private string _number = "";
+    [ObservableProperty] private string _customer = "";
+    [ObservableProperty] private DateTime _date;
+    [ObservableProperty] private DateTime? _validUntil;
+    [ObservableProperty] private string _note = "";
+
+    partial void OnCustomerChanged(string value) => Save(q => q with { Customer = value });
+    partial void OnDateChanged(DateTime value) => Save(q => q with { Date = DateOnly.FromDateTime(value) });
+    partial void OnValidUntilChanged(DateTime? value) =>
+        Save(q => q with { ValidUntil = value is { } v ? DateOnly.FromDateTime(v) : null });
+    partial void OnNoteChanged(string value) => Save(q => q with { Note = value });
+
+    // ------------------------------------------------------------ durum
+
+    [ObservableProperty] private QuoteStatus _status;
+    [ObservableProperty] private string _statusText = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsReadOnly))]
+    private bool _isEditable;
+
+    /// <summary>View için: başlık alanları kilitli mi?</summary>
+    public bool IsReadOnly => !IsEditable;
+
+    /// <summary>"Fiyatlar 13.12.2026 10:30'da donduruldu (kur 51,097)" ya da null.</summary>
+    [ObservableProperty] private string? _frozenInfo;
+
+    /// <summary>İleri adım düğmesinin metni (ör. "Gönderildi olarak işaretle"); son aşamada null.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AdvanceCommand))]
+    private string? _nextStepText;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CancelQuoteCommand))]
+    private bool _canCancel;
+
+    // ------------------------------------------------------------ satır ekleme
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AddLineCommand))]
+    private ProductOption? _productToAdd;
+
+    // ------------------------------------------------------------ toplamlar
+
+    [ObservableProperty] private string _subtotalText = "";
+    [ObservableProperty] private string _grandTotalInclVatText = "";
+    [ObservableProperty] private string _grandTotalExclVatText = "";
+    [ObservableProperty] private string _vatText = "";
+    [ObservableProperty] private string _totalCostText = "";
+    [ObservableProperty] private string _profitText = "";
+    [ObservableProperty] private string _profitRateText = "";
+    [ObservableProperty] private MarginLevel _totalsLevel;
+
+    /// <summary>Genel toplam kırmızı mı (kâr negatif ya da en düşük satır marjının altında)?</summary>
+    [ObservableProperty] private bool _isTotalCritical;
+
+    /// <summary>Sepet uyarısı (eksik toplam, zarar, düşük marj). Boşsa gösterilmez.</summary>
+    [ObservableProperty] private string? _warning;
+
+    public bool IsEmpty => Lines.Count == 0;
+
+    // ------------------------------------------------------------ komutlar
+
+    private bool CanAddLine() => IsEditable && ProductToAdd is not null;
+
+    [RelayCommand(CanExecute = nameof(CanAddLine))]
+    private void AddLine()
+    {
+        if (AddQuantity.Value is not { } q || q <= 0)
+        {
+            AddQuantity.SetDomainError("Adet 0'dan büyük olmalı.");
+            return;
+        }
+        AddQuantity.SetDomainError(null);
+
+        var line = new QuoteLine { ProductId = ProductToAdd!.Id, Quantity = (int)q };
+        _book.Update(QuoteId, quote => quote with { Lines = [.. quote.Lines, line] });   // Source yok: satırlar yeniden kurulur
+    }
+
+    [RelayCommand]
+    private void RemoveLine(QuoteLineViewModel? line)
+    {
+        if (line is null || !IsEditable) return;
+        _book.Update(QuoteId, q => q with { Lines = q.Lines.Where(l => l.Id != line.Id).ToList() });
+    }
+
+    private bool CanAdvance() => NextStepText is not null;
+
+    [RelayCommand(CanExecute = nameof(CanAdvance))]
+    private void Advance()
+    {
+        if (QuoteWorkflow.NextStep(Status) is not { } next) return;
+
+        var message = next == QuoteStatus.Sent
+            ? "Teklif 'Gönderildi' olarak işaretlenecek. Fiyatlar ve varsayımlar bu anki değerleriyle dondurulacak; " +
+              "sonraki ürün/kur değişiklikleri bu teklifi etkilemeyecek. Devam edilsin mi?"
+            : $"Teklif '{QuoteWorkflow.DisplayName(next)}' durumuna geçirilsin mi?";
+        if (!_dialogs.Confirm("Teklif durumu", message)) return;
+
+        ChangeStatus(next);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanCancel))]
+    private void CancelQuote()
+    {
+        if (!_dialogs.Confirm("Teklifi iptal et", $"{Number} iptal edilsin mi? İptal edilen teklif yeniden açılamaz (kopyalanabilir).")) return;
+        ChangeStatus(QuoteStatus.Cancelled);
+    }
+
+    private void ChangeStatus(QuoteStatus to)
+    {
+        try
+        {
+            _book.ChangeStatus(QuoteId, to);
+        }
+        catch (InvalidOperationException ex)
+        {
+            _dialogs.ShowError("Durum değiştirilemedi", ex.Message);
+        }
+    }
+
+    // ------------------------------------------------------------ yükleme ve yenileme
+
+    private void OnBookChanged(object? sender, QuoteChangedEventArgs e)
+    {
+        if (_book.Find(QuoteId) is null) return;   // silindi; sayfa editörü kapatır
+
+        switch (e.Kind)
+        {
+            case QuoteChangeKind.Quote when e.QuoteId != QuoteId:
+                return;
+            case QuoteChangeKind.Quote when ReferenceEquals(e.Source, this):
+                Refresh();
+                break;
+            case QuoteChangeKind.Prices:
+                RebuildProductOptions();
+                Refresh();
+                break;
+            default:
+                Reload();
+                break;
+        }
+    }
+
+    /// <summary>Tüm alanları kayıttan yükler (açılış, durum değişikliği, satır ekleme/silme).</summary>
+    private void Reload()
+    {
+        var quote = Quote;
+        _isLoading = true;
+        try
+        {
+            Number = quote.Number;
+            Customer = quote.Customer;
+            Date = quote.Date.ToDateTime(TimeOnly.MinValue);
+            ValidUntil = quote.ValidUntil?.ToDateTime(TimeOnly.MinValue);
+            Note = quote.Note;
+            BasketDiscount.Load(quote.BasketDiscount);
+            SyncLines(quote);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+        Refresh();
+    }
+
+    /// <summary>Satır listesini teklifle eşitler; satır kümesi aynıysa mevcut satır nesneleri korunur.</summary>
+    private void SyncLines(Quote quote)
+    {
+        if (Lines.Select(l => l.Id).SequenceEqual(quote.Lines.Select(l => l.Id)))
+        {
+            for (var i = 0; i < Lines.Count; i++) Lines[i].Load(quote.Lines[i]);
+            return;
+        }
+
+        foreach (var old in Lines) old.Changed -= OnLineChanged;
+        Lines.Clear();
+        foreach (var line in quote.Lines)
+        {
+            var vm = new QuoteLineViewModel(line);
+            vm.Changed += OnLineChanged;
+            Lines.Add(vm);
+        }
+        OnPropertyChanged(nameof(IsEmpty));
+    }
+
+    /// <summary>Hesap sonuçlarını, durum bilgisini ve toplamları yeniler (girdi kutularına dokunmaz).</summary>
+    private void Refresh()
+    {
+        var quote = Quote;
+        var pricing = _book.Price(quote);
+
+        Status = quote.Status;
+        StatusText = QuoteWorkflow.DisplayName(quote.Status);
+        IsEditable = quote.IsEditable;
+        BasketDiscount.IsReadOnly = !quote.IsEditable;
+        NextStepText = QuoteWorkflow.NextStep(quote.Status) is { } next ? $"{QuoteWorkflow.DisplayName(next)} olarak işaretle" : null;
+        CanCancel = QuoteWorkflow.CanTransition(quote.Status, QuoteStatus.Cancelled);
+        FrozenInfo = quote.Snapshot is { } s
+            ? $"Fiyatlar {s.TakenAt.ToString("dd.MM.yyyy HH:mm", TrFormat.Culture)} tarihinde donduruldu " +
+              $"(kur {TrFormat.Rate(s.Assumptions.UsdTry)}, KDV {TrFormat.Percent(s.Assumptions.VatRate)}). " +
+              "Güncel fiyatlarla yeniden açmak için 'Kopyala → yeni taslak'."
+            : null;
+        AddLineCommand.NotifyCanExecuteChanged();
+
+        for (var i = 0; i < Lines.Count && i < pricing.Lines.Count; i++)
+        {
+            Lines[i].Apply(pricing.Lines[i], isReadOnly: !quote.IsEditable);
+            if (!pricing.Lines[i].IsPriced)
+                Lines[i].SetFallbackName(_workspace.FindProduct(pricing.Lines[i].Line.ProductId)?.Name ?? "(silinmiş ürün)");
+        }
+
+        ShowTotals(pricing.Totals);
+    }
+
+    private void ShowTotals(QuoteTotals t)
+    {
+        BasketDiscount.UpdatePrice(t.SubtotalInclVat);
+        SubtotalText = TrFormat.Money(t.SubtotalInclVat);
+        GrandTotalInclVatText = TrFormat.Money(t.GrandTotalInclVat);
+        GrandTotalExclVatText = TrFormat.Money(t.GrandTotalExclVat);
+        VatText = TrFormat.Money(t.Vat);
+        TotalCostText = TrFormat.Money(t.TotalCost);
+        ProfitText = TrFormat.Money(t.Profit);
+        ProfitRateText = t.ProfitRate is { } r ? TrFormat.Percent(r) : "—";
+        TotalsLevel = t.Level;
+        IsTotalCritical = t.IsCritical;
+
+        var warnings = new List<string>();
+        if (!t.IsComplete) warnings.Add("Hesaplanamayan satırlar toplamlara dahil değil; toplamlar eksik.");
+        if (t.Level == MarginLevel.Loss) warnings.Add("ZARAR: sepet kârı negatif.");
+        else if (t.BelowLowestLineMargin) warnings.Add("Sepet iskontosu, kâr oranını en düşük satırın marjının altına indiriyor.");
+        else if (t.Level == MarginLevel.BelowMinimum) warnings.Add("Sepet marjı minimum marj eşiğinin altında.");
+        Warning = warnings.Count == 0 ? null : string.Join(" ", warnings);
+    }
+
+    private void RebuildProductOptions()
+    {
+        var selectedId = ProductToAdd?.Id;
+        ProductOptions.Clear();
+        foreach (var p in _workspace.Products) ProductOptions.Add(new ProductOption(p.Id, p.Name));
+        ProductToAdd = ProductOptions.FirstOrDefault(o => o.Id == selectedId) ?? ProductOptions.FirstOrDefault();
+    }
+
+    // ------------------------------------------------------------ kayıt
+
+    private void OnLineChanged(object? sender, EventArgs e)
+    {
+        var lines = Lines.Select(l => l.ToLine()).ToList();
+        Save(q => q with { Lines = lines });
+    }
+
+    private void Save(Func<Quote, Quote> update)
+    {
+        if (_isLoading) return;
+        _book.Update(QuoteId, update, source: this);
+    }
+
+    public void Dispose()
+    {
+        _book.Changed -= OnBookChanged;
+        foreach (var line in Lines) line.Changed -= OnLineChanged;
+    }
+}

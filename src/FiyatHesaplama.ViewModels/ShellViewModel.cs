@@ -6,6 +6,7 @@ using FiyatHesaplama.ViewModels.Import;
 using FiyatHesaplama.ViewModels.Infrastructure;
 using FiyatHesaplama.ViewModels.Parts;
 using FiyatHesaplama.ViewModels.Products;
+using FiyatHesaplama.ViewModels.Quotes;
 using FiyatHesaplama.ViewModels.Services;
 using FiyatHesaplama.ViewModels.Settings;
 
@@ -20,6 +21,7 @@ public sealed partial class ShellViewModel : ObservableObject, IRecipient<Naviga
     public ShellViewModel(
         ProductsPageViewModel products,
         ComparisonPageViewModel comparison,
+        QuotesPageViewModel quotes,
         BomPageViewModel bom,
         PartsPageViewModel parts,
         AssumptionsPageViewModel assumptions,
@@ -28,7 +30,7 @@ public sealed partial class ShellViewModel : ObservableObject, IRecipient<Naviga
         IUiDispatcher dispatcher,
         IMessenger messenger)
     {
-        Pages = [products, comparison, bom, parts, assumptions, import];
+        Pages = [products, comparison, quotes, bom, parts, assumptions, import];
         _selectedPage = products;
 
         messenger.RegisterAll(this);

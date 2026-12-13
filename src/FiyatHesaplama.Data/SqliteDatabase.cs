@@ -36,4 +36,13 @@ public sealed class SqliteDatabase
         using var connection = Open();
         SchemaMigrator.Migrate(connection);
     }
+
+    /// <summary>İşi tek bir işlem (transaction) içinde çalıştırır; hata olursa hiçbir şey yazılmaz.</summary>
+    internal void InTransaction(Action<SqliteConnection, SqliteTransaction> work)
+    {
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        work(c, tx);
+        tx.Commit();
+    }
 }
