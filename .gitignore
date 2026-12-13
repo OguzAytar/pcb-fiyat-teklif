@@ -1,0 +1,24 @@
+# .NET derleme çıktıları
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+*.user
+*.suo
+
+# Visual Studio
+.vs/
+
+# Test sonuçları
+TestResults/
+*.trx
+coverage*.xml
+
+# Uygulama yerel verileri
+*.db
+*.db-shm
+*.db-wal
+
+# Claude Code kişisel ayarlar
+.claude/settings.local.json
+.claude/.last-green-tests
