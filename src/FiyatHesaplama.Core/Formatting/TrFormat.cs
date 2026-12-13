@@ -29,6 +29,9 @@ public static class TrFormat
     /// <summary>Kur: 0.000. 51.097 → "51,097".</summary>
     public static string Rate(decimal value) => Round(value, 3).ToString("#,##0.000", Culture);
 
+    /// <summary>Parça birim fiyatı: en az 2, en çok 4 ondalık (0,6283 · 12,50).</summary>
+    public static string UnitPrice(decimal value) => Round(value, 4).ToString("#,##0.00##", Culture);
+
     /// <summary>
     /// Kullanıcı girdisini tr-TR kurallarıyla okur ("1.500,25", "1500,25", "%20" ya da "20%").
     /// Yüzde işareti varsa sonuç kesir olarak döner (%20 → 0.20).

@@ -229,6 +229,12 @@ internal static class SchemaMigrator
         """
         ALTER TABLE parts ADD COLUMN supplier_codes TEXT NOT NULL DEFAULT '';
         """,
+
+        // 9: Tedarikçi fiyatları (TRY/USD, tarihli; SupplierPriceList saklama biçimi) ve maliyette kullanılan tedarikçi.
+        """
+        ALTER TABLE parts ADD COLUMN supplier_prices TEXT NOT NULL DEFAULT '';
+        ALTER TABLE parts ADD COLUMN cost_supplier TEXT NULL;
+        """,
     ];
 
     public static int LatestVersion => Migrations.Length;

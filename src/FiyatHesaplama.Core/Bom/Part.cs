@@ -64,7 +64,8 @@ public sealed record Part
     public static IReadOnlyList<string> SuppliersIn(IEnumerable<Part> parts) =>
     [
         SupplierCodeList.Ozdisan,
-        .. parts.SelectMany(p => p.SupplierCodes).Select(c => c.Supplier)
+        .. parts.SelectMany(p => p.SupplierCodes.Select(c => c.Supplier).Concat(p.SupplierPrices.Select(x => x.Supplier)))
+            .Where(s => !SupplierPriceList.SameSupplier(s, SupplierCodeList.Ozdisan))
             .DistinctBy(s => s.ToUpper(System.Globalization.CultureInfo.GetCultureInfo("tr-TR")))
             .OrderBy(s => s, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("tr-TR"), true)),
     ];
@@ -121,6 +122,15 @@ public sealed record Part
     public string Location { get; init; } = "";
 
     public string Note { get; init; } = "";
+
+    /// <summary>Tedarikçi fiyatları (TRY ya da USD, tarihli). Karşılaştırma içindir; maliyete yalnızca <see cref="CostSupplier"/> girer.</summary>
+    public SupplierPriceList SupplierPrices { get; init; } = SupplierPriceList.Empty;
+
+    /// <summary>
+    /// Maliyette kullanılan tedarikçi. Boşsa <see cref="UnitPrice"/> / <see cref="PriceBreaks"/> kullanılır (varsayılan).
+    /// Doluysa o tedarikçinin fiyatı güncel kurla TL'ye çevrilip birim fiyat yerine geçer (<see cref="Pricing.SupplierPricing"/>).
+    /// </summary>
+    public string? CostSupplier { get; init; }
 
     /// <summary>Kademe veya birim fiyat tanımlı mı? (Fiyatsız kayıt eşleşse bile satır "Yok" olur.)</summary>
     public bool HasPrice => PriceBreaks.Count > 0 || UnitPrice.HasValue;

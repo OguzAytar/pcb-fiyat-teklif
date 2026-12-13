@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using FiyatHesaplama.Core.Bom;
 using FiyatHesaplama.Core.Formatting;
+using FiyatHesaplama.Core.Pricing;
 using FiyatHesaplama.ViewModels.Bom;
 using FiyatHesaplama.ViewModels.Infrastructure;
 using FiyatHesaplama.ViewModels.Services;
@@ -31,6 +32,7 @@ public sealed partial class PartsPageViewModel : PageViewModel,
         _dialogs = dialogs;
         _matchFilter = MatchFilters[0];
         Alternatives = new PartAlternativesViewModel(workspace);
+        SupplierPrices = new PartSupplierPricesViewModel(workspace);
         messenger.RegisterAll(this);
 
         _workspace.Changed += (_, e) => OnWorkspaceChanged(e);
@@ -39,6 +41,9 @@ public sealed partial class PartsPageViewModel : PageViewModel,
 
     /// <summary>Seçili parçanın alternatifleri (alt panel).</summary>
     public PartAlternativesViewModel Alternatives { get; }
+
+    /// <summary>Seçili parçanın tedarikçi fiyatları (alt panel, ikinci sekme).</summary>
+    public PartSupplierPricesViewModel SupplierPrices { get; }
 
     public ObservableCollection<PartViewModel> AllParts { get; } = [];
     public ObservableCollection<PartViewModel> VisibleParts { get; } = [];
@@ -57,7 +62,11 @@ public sealed partial class PartsPageViewModel : PageViewModel,
     [NotifyCanExecuteChangedFor(nameof(DeleteCommand), nameof(AddBrandAlternativeCommand))]
     private PartViewModel? _selectedPart;
 
-    partial void OnSelectedPartChanged(PartViewModel? value) => Alternatives.Show(value?.Id);
+    partial void OnSelectedPartChanged(PartViewModel? value)
+    {
+        Alternatives.Show(value?.Id);
+        SupplierPrices.Show(value?.Id);
+    }
 
     [ObservableProperty] private string _countText = "";
     [ObservableProperty] private string? _warning;
@@ -193,6 +202,7 @@ public sealed partial class PartsPageViewModel : PageViewModel,
             {
                 p.RoleText = groupSizes.GetValueOrDefault(p.Key) > 1 ? (catalog.IsPrimaryOfKey(part) ? "Ana" : "Alt.") : "";
                 p.AlternativeCount = catalog.Alternatives(part).Count;
+                p.CostText = CostText(part, _workspace.FindPart(p.Id));
             }
             ShowPriceAge(p);
         }
@@ -202,7 +212,17 @@ public sealed partial class PartsPageViewModel : PageViewModel,
             : null;
         UpdateCount();
         Alternatives.Refresh();        // kendi düzenlememizde de (ör. üretici değişti) panel tazelenir
+        SupplierPrices.Refresh();      // kur değişince TL karşılıkları da
     }
+
+    /// <summary>
+    /// "Maliyette" sütunu: tedarikçi fiyatı seçiliyse etkin TL fiyatı ve kaynağı ("0,6283 · LCSC"); birim fiyat
+    /// sütunu kullanılıyorsa boş (aynı değeri iki kez göstermemek için).
+    /// </summary>
+    private static string CostText(Part effective, Part? raw) =>
+        raw is not null && SupplierPricing.CostPrice(raw) is { } cost && effective.UnitPrice is { } tl
+            ? $"{TrFormat.UnitPrice(tl)} · {cost.Supplier}"
+            : raw is not null && SupplierPricing.IsCostSupplierMissing(raw) ? $"⚠ {raw.CostSupplier} fiyatı yok" : "";
 
     private void ShowPriceAge(PartViewModel vm)
     {

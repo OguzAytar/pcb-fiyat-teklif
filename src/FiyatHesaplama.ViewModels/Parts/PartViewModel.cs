@@ -46,6 +46,10 @@ public sealed partial class PartViewModel : ObservableObject
 
     /// <summary>Kaç alternatifi var (aynı anahtar + elle bağlı, geçişli).</summary>
     [ObservableProperty] private int _alternativeCount;
+
+    /// <summary>Tedarikçi fiyatı maliyette kullanılıyorsa etkin TL fiyatı ve kaynağı ("0,6283 · LCSC"); değilse boş.</summary>
+    [ObservableProperty] private string _costText = "";
+
     [ObservableProperty] private PartMatchType _matchType;
     [ObservableProperty] private string _note = "";
 

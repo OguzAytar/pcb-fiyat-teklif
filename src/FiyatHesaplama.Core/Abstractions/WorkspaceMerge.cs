@@ -17,7 +17,7 @@ public static class WorkspaceMerge
         WorkspaceData existing, WorkspaceData imported, ISet<Guid> partsWithHistory, DateOnly today)
     {
         // Parça: aynı anahtarın ANA kaydı (büyük/küçük harf duyarsız, katalogla aynı kural). Excel'de olmayan alanlar
-        // (kritik seviye, raf, üretici parça no, tolerans, güç, tedarikçi kodları, alternatif bağları) mevcut kayıttan korunur.
+        // (kritik seviye, raf, üretici parça no, tolerans, güç, tedarikçi kodları ve fiyatları, alternatif bağları) mevcut kayıttan korunur.
         var existingCatalog = new PartCatalog(existing.Parts);
         var parts = imported.Parts
             .Select(p => existingCatalog.Find(p.Key) is { } old
@@ -25,7 +25,7 @@ public static class WorkspaceMerge
                 {
                     Id = old.Id, CriticalLevel = old.CriticalLevel, Location = old.Location,
                     ManufacturerPartNumber = old.ManufacturerPartNumber, Tolerance = old.Tolerance, Rating = old.Rating,
-                    SupplierCodes = old.SupplierCodes,
+                    SupplierCodes = old.SupplierCodes, SupplierPrices = old.SupplierPrices, CostSupplier = old.CostSupplier,
                     LinkedAlternativeIds = old.LinkedAlternativeIds,
                 }, old, today)
                 : PriceAge.Stamp(p, null, today))

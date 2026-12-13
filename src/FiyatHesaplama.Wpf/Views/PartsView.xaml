@@ -33,12 +33,13 @@
         </Border>
 
         <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Margin="0,6,0,0"
-                   Text="Fiyatlar TRY/adet, KDV hariç. Kademe biçimi: adet:fiyat; adet:fiyat (ör. 1:0,85; 10:0,40). Kademe girilirse tek fiyat yerine kullanılır. Eşleşme türü 'Yok' olan parça BOM'da fiyatsız sayılır. Tedarikçi kodları: Tedarikçi: kod; … (ör. LCSC: C25804; Mouser: 603-RC0805FR-071KL)." />
+                   Text="Fiyatlar TRY/adet, KDV hariç. Kademe biçimi: adet:fiyat; adet:fiyat (ör. 1:0,85; 10:0,40). Kademe girilirse tek fiyat yerine kullanılır. Eşleşme türü 'Yok' olan parça BOM'da fiyatsız sayılır. Tedarikçi kodları: Tedarikçi: kod; … (ör. LCSC: C25804; Mouser: 603-RC0805FR-071KL). TRY/USD tedarikçi fiyatları alttaki 'Tedarikçi fiyatları' sekmesinde; maliyete yalnızca 'Maliyette kullan' denilen girer." />
 
+        <!-- Seçili parçanın alt paneli: alternatifler ve tedarikçi fiyatları (iki sekme, aynı yükseklik). -->
+        <TabControl DockPanel.Dock="Bottom" Margin="0,8,0,0" Height="262" AutomationProperties.Name="Seçili parça">
         <!-- Alternatifler (seçili parça): aynı değer+kılıf otomatik, diğerleri elle bağlanır. Kullanmak için BOM ya da Teklifler'de onay gerekir. -->
-        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource InputBorder}" BorderThickness="0,1,0,0" Padding="0,8,0,0" Margin="0,8,0,0"
-                DataContext="{Binding Alternatives}">
-            <DockPanel Height="210">
+        <TabItem Header="Alternatifler">
+            <DockPanel DataContext="{Binding Alternatives}" Margin="0,8,0,0">
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
                     <Button DockPanel.Dock="Right" Content="Bu kaydı ana yap" Command="{Binding MakeSelectedPrimaryCommand}" Style="{StaticResource ToolbarButton}"
                             ToolTip="Bu değer ve kılıftaki maliyet artık bu kayıttan hesaplanır; eski ana kayıt alternatif olur." />
@@ -86,7 +87,66 @@
                                Visibility="{Binding EmptyText, Converter={StaticResource EmptyToCollapsed}}" />
                 </Grid>
             </DockPanel>
-        </Border>
+        </TabItem>
+
+        <!-- Tedarikçi fiyatları (TRY/USD, tarihli). Karşılaştırma içindir; maliyete yalnızca "Maliyette kullan" denilen girer. -->
+        <TabItem Header="Tedarikçi fiyatları">
+            <DockPanel DataContext="{Binding SupplierPrices}" Margin="0,8,0,0">
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                    <Button DockPanel.Dock="Right" Content="Birim fiyat sütununu kullan" Command="{Binding UseMainPriceCommand}" Style="{StaticResource ToolbarButton}"
+                            ToolTip="Maliyet yeniden tablodaki 'Birim fiyat' (ve kademeler) ile hesaplanır." />
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding RateText}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="12,0" />
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                    <StackPanel Orientation="Horizontal" IsEnabled="{Binding HasPart}">
+                        <TextBlock Text="Tedarikçi:" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <ComboBox ItemsSource="{Binding Suppliers}" Text="{Binding NewSupplier, UpdateSourceTrigger=PropertyChanged}"
+                                  IsEditable="True" Width="150" AutomationProperties.Name="Tedarikçi"
+                                  ToolTip="Listeden seçin ya da yeni bir ad yazın (ör. LCSC, Mouser, DigiKey)." />
+                        <TextBlock Text="Fiyat:" VerticalAlignment="Center" Margin="12,0,6,0" />
+                        <TextBox Text="{Binding NewPrice.Text, UpdateSourceTrigger=PropertyChanged}" Width="90" TextAlignment="Right"
+                                 AutomationProperties.Name="Tedarikçi fiyatı" ToolTip="Birim fiyat, KDV hariç (ör. 0,0123)" />
+                        <ComboBox ItemsSource="{Binding Currencies}" SelectedItem="{Binding NewCurrency}" Width="80" Margin="6,0,0,0"
+                                  AutomationProperties.Name="Para birimi" />
+                        <Button Content="Kaydet" Command="{Binding SaveCommand}" Style="{StaticResource ToolbarButton}" Margin="8,0,0,0"
+                                ToolTip="Tedarikçinin fiyatını ekler ya da günceller. Fiyat değiştiyse tarihi bugün olur." />
+                        <TextBlock Text="{Binding CostText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="16,0,0,0" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding Warning}" Foreground="{StaticResource ErrorBrush}" Margin="0,4,0,0" TextWrapping="Wrap"
+                               Visibility="{Binding Warning, Converter={StaticResource EmptyToCollapsed}}" />
+                </StackPanel>
+                <Grid>
+                    <DataGrid ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" AutoGenerateColumns="False" IsReadOnly="True"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal" CellStyle="{StaticResource SoftSelectionCell}"
+                              AutomationProperties.Name="Tedarikçi fiyatları">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Tedarikçi" Binding="{Binding Supplier}" Width="130" />
+                            <DataGridTextColumn Header="Fiyat" Binding="{Binding PriceText}" Width="110" ElementStyle="{StaticResource MoneyCell}" />
+                            <DataGridTextColumn Header="TL karşılığı" Binding="{Binding TryText}" Width="95" ElementStyle="{StaticResource MoneyCell}" />
+                            <DataGridTextColumn Header="Tarih" Binding="{Binding DateText}" Width="95" />
+                            <DataGridTextColumn Header="Durum" Binding="{Binding Status}" Width="95" />
+                            <DataGridTemplateColumn Width="*">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="Maliyette kullan" Padding="8,0" Margin="2,1"
+                                                    Command="{Binding DataContext.UseForCostCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}"
+                                                    Visibility="{Binding CanUseForCost, Converter={StaticResource BoolToVisibility}}" />
+                                            <Button Content="Sil" Padding="8,0" Margin="2,1"
+                                                    Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="8,32,8,0"
+                               Visibility="{Binding EmptyText, Converter={StaticResource EmptyToCollapsed}}" />
+                </Grid>
+            </DockPanel>
+        </TabItem>
+        </TabControl>
 
         <DataGrid ItemsSource="{Binding VisibleParts}" SelectedItem="{Binding SelectedPart}"
                   AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
@@ -121,6 +181,13 @@
                     </DataGridTextColumn.ElementStyle>
                 </DataGridTextColumn>
                 <DataGridTextColumn Header="Birim fiyat" Binding="{Binding UnitPrice.Text}" Width="85" ElementStyle="{StaticResource NumericCell}" />
+                <DataGridTextColumn Header="Maliyette" Binding="{Binding CostText}" IsReadOnly="True" Width="120">
+                    <DataGridTextColumn.HeaderStyle>
+                        <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+                            <Setter Property="ToolTip" Value="Tedarikçi fiyatı maliyette kullanılıyorsa TL karşılığı ve tedarikçi. Boşsa birim fiyat sütunu kullanılır." />
+                        </Style>
+                    </DataGridTextColumn.HeaderStyle>
+                </DataGridTextColumn>
                 <DataGridTextColumn Header="Kademeler" Binding="{Binding PriceBreaksText}" Width="150" />
                 <DataGridTemplateColumn Header="Fiyat tarihi" Width="95" IsReadOnly="True" SortMemberPath="PriceDateText">
                     <DataGridTemplateColumn.CellTemplate>

@@ -112,7 +112,9 @@ public sealed class Workspace(IWorkspaceStore store, IPersistenceScheduler persi
     public void UpdateAssumptions(Assumptions assumptions, object? source = null)
     {
         if (assumptions == Assumptions) return;
+        var rateChanged = assumptions.UsdTry != Assumptions.UsdTry;
         Assumptions = assumptions;
+        if (rateChanged) RebuildDerived();   // USD fiyatlı parçaların TL maliyeti kurla değişir
         persistence.Schedule("assumptions", () => store.SaveAssumptions(assumptions));
         Raise(WorkspaceChangeKind.Assumptions, source: source);
     }
@@ -311,7 +313,8 @@ public sealed class Workspace(IWorkspaceStore store, IPersistenceScheduler persi
 
     private void RebuildDerived()
     {
-        Catalog = new PartCatalog(_parts);
+        // Hesaplar etkin fiyatı kullanır: seçili tedarikçinin fiyatı güncel kurla TL'ye çevrilir (ham kayıt değişmez).
+        Catalog = new PartCatalog(_parts.Select(p => SupplierPricing.Effective(p, Assumptions.UsdTry)));
         RebuildUsage();
     }
 

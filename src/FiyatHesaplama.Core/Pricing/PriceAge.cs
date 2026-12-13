@@ -25,6 +25,8 @@ public static class PriceAge
     /// </summary>
     public static Part Stamp(Part updated, Part? previous, DateOnly today)
     {
+        // Tedarikçi fiyatları kendi tarihlerini taşır: yalnızca değişen ya da yeni girilen fiyata bugün yazılır.
+        updated = updated with { SupplierPrices = updated.SupplierPrices.Stamp(previous?.SupplierPrices, today) };
         if (!updated.HasPrice) return updated with { PriceDate = null };
         var samePrice = previous is not null && previous.UnitPrice == updated.UnitPrice
                         && previous.PriceBreaks.SequenceEqual(updated.PriceBreaks);
