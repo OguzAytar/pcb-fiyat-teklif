@@ -209,6 +209,19 @@ public sealed partial class QuoteEditorViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(AddLineCommand))]
     private ProductOption? _productToAdd;
 
+    /// <summary>
+    /// Ürün seçilince adet kutusu ürünün hesap adediyle dolar (değiştirilebilir). Ürün sayfasındaki adet yalnızca
+    /// bu başlangıç değeridir; satırın fiyatı her zaman satırın kendi adediyle hesaplanır.
+    /// </summary>
+    partial void OnProductToAddChanged(ProductOption? value)
+    {
+        if (value is not null && _workspace.FindProduct(value.Id) is { } product)
+        {
+            AddQuantity.Show(product.Inputs.Quantity);
+            AddQuantity.SetDomainError(null);
+        }
+    }
+
     // ------------------------------------------------------------ toplamlar
 
     [ObservableProperty] private string _subtotalText = "";
@@ -242,7 +255,9 @@ public sealed partial class QuoteEditorViewModel : ObservableObject, IDisposable
         }
         AddQuantity.SetDomainError(null);
 
-        var line = new QuoteLine { ProductId = ProductToAdd!.Id, Quantity = (int)q };
+        // İskonto üründen başlar (ürün sayfasındaki ayar); satırda değiştirilebilir.
+        var discount = _workspace.FindProduct(ProductToAdd!.Id)?.Discount ?? Core.Domain.DiscountSetting.None;
+        var line = new QuoteLine { ProductId = ProductToAdd.Id, Quantity = (int)q, Discount = discount };
         _book.Update(QuoteId, quote => quote with { Lines = [.. quote.Lines, line] });   // Source yok: satırlar yeniden kurulur
     }
 

@@ -180,7 +180,7 @@
                                     <TextBlock Grid.Row="2" Text="USD/TRY kuru" VerticalAlignment="Center" />
                                     <TextBox Grid.Row="2" Grid.Column="1" DataContext="{Binding A.Rate}" Style="{StaticResource GridNumericBox}" />
                                     <TextBox Grid.Row="2" Grid.Column="2" DataContext="{Binding B.Rate}" Style="{StaticResource GridNumericBox}" />
-                                    <TextBlock Grid.Row="3" Text="Sipariş adedi" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Row="3" Text="Adet" VerticalAlignment="Center" />
                                     <TextBox Grid.Row="3" Grid.Column="1" DataContext="{Binding A.Quantity}" Style="{StaticResource GridNumericBox}" />
                                     <TextBox Grid.Row="3" Grid.Column="2" DataContext="{Binding B.Quantity}" Style="{StaticResource GridNumericBox}" />
                                 </Grid>

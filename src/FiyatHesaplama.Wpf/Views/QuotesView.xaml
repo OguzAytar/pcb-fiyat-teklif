@@ -139,7 +139,7 @@
                                                    Visibility="{Binding Error, Converter={StaticResource EmptyToCollapsed}}" />
                                         <TextBlock Text="{Binding Info}" Style="{StaticResource Hint}"
                                                    Visibility="{Binding Info, Converter={StaticResource EmptyToCollapsed}}" />
-                                        <TextBlock Text="{Binding Warning, StringFormat=⚠ {0}}" Foreground="{StaticResource WarningBorder}" FontSize="11"
+                                        <TextBlock Text="{Binding Warning, StringFormat=⚠ {0}}" Foreground="{StaticResource WarningBorder}" FontSize="11" TextWrapping="Wrap"
                                                    Visibility="{Binding Warning, Converter={StaticResource EmptyToCollapsed}}" />
                                     </StackPanel>
                                 </DataTemplate>

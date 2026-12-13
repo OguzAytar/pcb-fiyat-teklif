@@ -111,7 +111,11 @@ public sealed partial class QuoteLineViewModel : ObservableObject
             ? TierHint
             : "PDF'te çıkacak (KDV dahil, iskontosuz): " +
               string.Join(" · ", pricing.Tiers.Select(t => $"{t.Quantity} adet: {TrFormat.Money(t.UnitPriceInclVat)}"));
-        Warning = pricing.UnpricedBomLines > 0 ? $"BOM'da {pricing.UnpricedBomLines} fiyatsız satır" : null;
+        var warnings = new List<string>();
+        if (pricing.UnpricedBomLines > 0) warnings.Add($"BOM'da {pricing.UnpricedBomLines} fiyatsız satır");
+        if (pricing.ManualShippingAtOtherQuantity)
+            warnings.Add($"Elle girilen malzeme kargosu {pricing.ProductQuantity} adet içindi; bu adette kontrol edin");
+        Warning = warnings.Count == 0 ? null : string.Join(" · ", warnings);
 
         if (pricing.Values is not { } v)
         {

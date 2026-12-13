@@ -34,7 +34,7 @@ public sealed partial class ProductEditorViewModel : ObservableObject, IDisposab
         Inputs =
         [
             Field(nameof(ProductInputs.Margin), "Kâr marjı", "%", NumericKind.Percent, i.Margin),
-            Field(nameof(ProductInputs.Quantity), "Sipariş adedi", "kart", NumericKind.Integer, i.Quantity),
+            Field(nameof(ProductInputs.Quantity), "Hesap adedi (önizleme)", "kart · teklif kendi adediyle hesaplanır", NumericKind.Integer, i.Quantity),
             Field(nameof(ProductInputs.PcbUnitPriceUsd), "PCB birim fiyatı", "USD/kart, KDV hariç", NumericKind.Number, i.PcbUnitPriceUsd),
             Field(nameof(ProductInputs.PcbFixedCost), "PCB sabit gider (stencil, kurulum)", "TRY/sipariş", NumericKind.Money, i.PcbFixedCost),
             Field(nameof(ProductInputs.PcbShipping), "PCB kargo + gümrük", "TRY/sipariş", NumericKind.Money, i.PcbShipping),

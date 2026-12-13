@@ -26,6 +26,12 @@ public sealed record QuoteLinePricing(
     public IReadOnlyList<TierPrice> Tiers { get; init; } = [];
 
     /// <summary>
+    /// Üründe malzeme kargosu elle girilmiş ve satır adedi ürünün adedinden farklı: elle tutar ürünün adedi düşünülerek
+    /// girilmiş olabilir, ama satır adedine bölünür ve ücretsiz kargo eşiği uygulanmaz. Arayüz uyarı gösterir.
+    /// </summary>
+    public bool ManualShippingAtOtherQuantity { get; init; }
+
+    /// <summary>
     /// Satır adedi ürünün kendi adedinden farklı mı? Farklıysa birim fiyat değişmiştir
     /// (PCB sabit gideri ve kargolar satır adedine bölünür), arayüz bunu bilgi olarak gösterir.
     /// </summary>
@@ -120,6 +126,7 @@ public static class QuotePricingService
             product.Inputs.Quantity, ownPrice)
         {
             Tiers = line.IncludeTierTable ? TierPrices(product, catalog, assumptions, line.Quantity) : [],
+            ManualShippingAtOtherQuantity = product.Inputs.MaterialShippingManual is not null && product.Inputs.Quantity != line.Quantity,
         };
     }
 

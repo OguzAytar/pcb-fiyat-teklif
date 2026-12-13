@@ -45,7 +45,7 @@ public static class PricingRows
     public static IReadOnlyList<RowDefinition> All { get; } =
     [
         new(Inputs, "Kâr marjı", "", p => p.Product.Inputs.Margin, ValueFormat.Percent, IsInput: true),
-        new(Inputs, "Sipariş adedi", "kart", p => p.Quantity, ValueFormat.Integer, IsInput: true),
+        new(Inputs, "Hesap adedi", "kart", p => p.Quantity, ValueFormat.Integer, IsInput: true),
         new(Inputs, "PCB birim fiyatı", "USD/kart", p => p.Product.Inputs.PcbUnitPriceUsd, ValueFormat.Usd, IsInput: true),
         new(Inputs, "PCB sabit gider", "TRY/sipariş", p => p.Product.Inputs.PcbFixedCost, IsInput: true),
         new(Inputs, "PCB kargo + gümrük", "TRY/sipariş", p => p.Product.Inputs.PcbShipping, IsInput: true),
