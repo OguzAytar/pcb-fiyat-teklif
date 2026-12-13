@@ -56,15 +56,19 @@ public sealed class FakeDialogs(bool confirm = true) : IDialogService
 {
     public List<string> Shown { get; } = [];
 
+    /// <summary>Gösterilen metinler (sırayla), içerik denetimi için.</summary>
+    public List<string> Messages { get; } = [];
+
     public bool Confirm(string title, string message)
     {
         Shown.Add($"confirm:{title}");
+        Messages.Add(message);
         return confirm;
     }
 
-    public void ShowError(string title, string message) => Shown.Add($"error:{title}");
+    public void ShowError(string title, string message) { Shown.Add($"error:{title}"); Messages.Add(message); }
 
-    public void ShowInfo(string title, string message) => Shown.Add($"info:{title}");
+    public void ShowInfo(string title, string message) { Shown.Add($"info:{title}"); Messages.Add(message); }
 }
 
 public static class TestWorkspace
@@ -181,11 +185,11 @@ public sealed class RecordingShell : ISystemShell
 }
 
 /// <summary>Kaydetme penceresi: verilen yolu döndürür (null = vazgeçildi) ve sorulan varsayılan adları kaydeder.</summary>
-public sealed class FakeFiles(string? savePath) : IFilePickerService
+public sealed class FakeFiles(string? savePath, string? openPath = null) : IFilePickerService
 {
     public List<string> SuggestedNames { get; } = [];
 
-    public string? OpenFile(string title, string filter) => null;
+    public string? OpenFile(string title, string filter) => openPath;
 
     public string? SaveFile(string title, string filter, string defaultFileName)
     {

@@ -270,6 +270,22 @@ public sealed partial class QuoteEditorViewModel : ObservableObject, IDisposable
 
     private bool CanAdvance() => NextStepText is not null;
 
+    /// <summary>
+    /// Dondurmadan önce: fiyatsız BOM satırı olan ürünler. Bu satırlar maliyete 0 girer; teklif gönderilince fiyat bu eksik
+    /// hâliyle donar ve sonradan parça fiyatı girmek o teklifi düzeltmez. Engellemez, açıkça uyarır.
+    /// </summary>
+    private string UnpricedWarning()
+    {
+        if (Quote.IsFrozen) return "";
+        var lines = _book.Price(Quote).Lines.Where(l => l.UnpricedBomLines > 0).ToList();
+        if (lines.Count == 0) return "";
+        var list = string.Join("\n", lines.Select(l =>
+            $"• {l.Values?.ProductName ?? _workspace.FindProduct(l.Line.ProductId)?.Name ?? "(ürün)"}: {l.UnpricedBomLines} fiyatsız BOM satırı"));
+        return "⚠ DİKKAT: Bazı ürünlerde fiyatı olmayan parçalar var. Bu parçalar maliyete 0 olarak giriyor; teklif fiyatı olması " +
+               "gerekenden düşük olabilir ve gönderildikten sonra düzeltilemez (yalnızca 'Kopyala → yeni taslak').\n" +
+               list + "\n\n";
+    }
+
     [RelayCommand(CanExecute = nameof(CanAdvance))]
     private void Advance()
     {
@@ -277,7 +293,8 @@ public sealed partial class QuoteEditorViewModel : ObservableObject, IDisposable
 
         var message = next switch
         {
-            QuoteStatus.Sent => "Teklif 'Gönderildi' olarak işaretlenecek. Fiyatlar ve varsayımlar bu anki değerleriyle dondurulacak; " +
+            QuoteStatus.Sent => UnpricedWarning() +
+              "Teklif 'Gönderildi' olarak işaretlenecek. Fiyatlar ve varsayımlar bu anki değerleriyle dondurulacak; " +
               "sonraki ürün/kur değişiklikleri bu teklifi etkilemeyecek. Devam edilsin mi?",
             QuoteStatus.Approved =>
                 "Teklif 'Onaylandı' olarak işaretlenecek. Malzeme ihtiyacı stoktan rezerve edilecek. Devam edilsin mi?",

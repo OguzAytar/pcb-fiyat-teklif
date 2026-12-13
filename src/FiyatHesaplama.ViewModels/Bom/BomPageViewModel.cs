@@ -152,6 +152,53 @@ public sealed partial class BomPageViewModel : PageViewModel, IRecipient<OpenBom
         Comparison = null;
         if (e.SelectProductId is { } id && Products.FirstOrDefault(p => p.Id == id) is { } option)
             SelectedProduct = option;
+        if (e.Applied && e.SelectProductId is { } appliedId) ShowImportSummary(appliedId);
+    }
+
+    /// <summary>
+    /// İçe aktarma sonrası özet. Veritabanında olmayan parçalar için (onayla) fiyatsız kayıt açılır: böylece her satırda
+    /// "Kaydı aç" çıkar, fiyatlar oradan girilir. Fiyatsız satır varsa yalnızca onlar gösterilir.
+    /// </summary>
+    private void ShowImportSummary(Guid productId)
+    {
+        if (_workspace.FindProduct(productId) is not { } product) return;
+        var summary = BomImportSummary.From(_workspace.Price(product).Bom);
+        var head = $"{product.Name}: {summary.LineCount} BOM satırı, {summary.PricedLineCount} tanesi fiyatlı.";
+
+        if (summary.IsComplete)
+        {
+            _dialogs.ShowInfo("BOM içe aktarıldı", head + "\n\nTüm satırlar Parça Veritabanı'yla eşleşti ve fiyatlı.");
+            return;
+        }
+
+        var text = head;
+        if (summary.UnpricedRecords.Count > 0)
+            text += $"\n\nKaydı olan ama fiyatı girilmemiş {summary.UnpricedRecords.Count} parça:\n" + Bullets(summary.UnpricedRecords.Select(p => $"{p.Value} | {p.Package}"));
+
+        if (summary.Missing.Count > 0)
+        {
+            text += $"\n\nParça Veritabanı'nda hiç kaydı olmayan {summary.Missing.Count} parça:\n" + Bullets(summary.Missing.Select(m => m.Display)) +
+                    "\n\nBunlar için fiyatsız parça kaydı açılsın mı? Satırlarda 'Kaydı aç' çıkar; fiyat, Özdisan kodu ve min. alımı oradan girersiniz. " +
+                    "Fiyat girilene kadar maliyete 0 olarak girerler.";
+            if (_dialogs.Confirm("BOM içe aktarıldı: eksik parçalar", text))
+            {
+                var note = $"KiCad BOM'dan eklendi ({product.Name})";
+                foreach (var missing in summary.Missing) _workspace.SavePart(missing.ToNewPart(note));
+            }
+        }
+        else
+        {
+            _dialogs.ShowInfo("BOM içe aktarıldı", text + "\n\nFiyatları satırlardaki 'Kaydı aç' ile girebilirsiniz.");
+        }
+
+        OnlyUnpriced = true;   // eksikler önde: fiyat girildikçe listeden düşerler
+
+        static string Bullets(IEnumerable<string> items)
+        {
+            var list = items.ToList();
+            var shown = string.Join("\n", list.Take(15).Select(s => "• " + s));
+            return list.Count > 15 ? shown + $"\n… ve {list.Count - 15} tane daha" : shown;
+        }
     }
 
     /// <summary>Fiyatsız satır için yeni parça kaydı (Value ve Kılıf dolu gelir) → Parça sayfası açılır.</summary>
