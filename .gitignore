@@ -22,3 +22,6 @@ coverage*.xml
 # Claude Code kişisel ayarlar
 .claude/settings.local.json
 .claude/.last-green-tests
+
+# Dağıtım çıktıları (build.ps1)
+artifacts/

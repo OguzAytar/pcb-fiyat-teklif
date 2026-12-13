@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:FiyatHesaplama.ViewModels;assembly=FiyatHesaplama.ViewModels"
         mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:ShellViewModel}"
-        Title="PCB Fiyat Hesaplama" Width="1400" Height="900" MinWidth="1000" MinHeight="600"
+        Title="PCB Fiyat ve Teklif" Icon="Assets/app.ico" Width="1400" Height="900" MinWidth="1000" MinHeight="600"
         WindowStartupLocation="CenterScreen">
     <DockPanel>
         <!-- Kur eski uyarısı (bölüm 18) -->

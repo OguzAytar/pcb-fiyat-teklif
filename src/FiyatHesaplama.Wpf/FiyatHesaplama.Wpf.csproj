@@ -19,6 +19,18 @@
     <UseWPF>true</UseWPF>
     <!-- WPF0001: Fluent ThemeMode deneysel API uyarısı -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
+
+    <!-- Dağıtım kimliği: exe adı, sürüm ve simge (kurulum paketi installer/setup.iss bunları kullanır) -->
+    <AssemblyName>PcbFiyatTeklif</AssemblyName>
+    <Product>PCB Fiyat ve Teklif</Product>
+    <Version>1.0.0</Version>
+    <Company>Oğuz Aytar</Company>
+    <Copyright>© 2026 Oğuz Aytar</Copyright>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
+  </ItemGroup>
 
 </Project>

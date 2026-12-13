@@ -74,7 +74,7 @@ public partial class App : Application
         catch (Exception ex)
         {
             MessageBox.Show($"Uygulama başlatılamadı:\n\n{ex.Message}\n\nVeritabanı: {DatabasePath}",
-                "PCB Fiyat Hesaplama", MessageBoxButton.OK, MessageBoxImage.Error);
+                "PCB Fiyat ve Teklif", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
         }
     }
