@@ -151,6 +151,33 @@
         <TabItem Header="Birleştir">
             <DockPanel DataContext="{Binding Merge}" Margin="0,8,0,0">
                 <TextBlock DockPanel.Dock="Top" Text="{Binding Title}" FontWeight="SemiBold" Margin="0,0,0,6" TextTrimming="CharacterEllipsis" />
+                <!-- Daha önce birleştirilmiş adlar: yanlış olan "Ayır" ile kendi kaydına döner. -->
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <TextBlock Text="{Binding AliasesText}" Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                    <ItemsControl ItemsSource="{Binding Aliases}" Margin="0,4,0,0" AutomationProperties.Name="Birleştirilmiş adlar">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" CornerRadius="4"
+                                        Padding="8,2,2,2" Margin="0,0,6,4">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Value}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="6,0,6,0">
+                                            <Run Text="{Binding Usage, Mode=OneWay}" /><Run Text=" BOM satırı" />
+                                        </TextBlock>
+                                        <Button Content="Ayır" Padding="8,2"
+                                                Command="{Binding DataContext.SplitCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding}" AutomationProperties.Name="{Binding Value, StringFormat=Ayır {0}}"
+                                                ToolTip="Bu adı ana kayıttan ayırıp kendi kaydına çevirir (fiyat ve açıklama kopyalanır, stok ana kayıtta kalır)." />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="Birleştirilecek kayıtlar (aynı kılıf):" FontWeight="SemiBold" Margin="0,6,0,0" />
+                </StackPanel>
                 <DockPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
                     <Button DockPanel.Dock="Right" Content="Seçilileri ana kayıtta birleştir" Command="{Binding MergeCommand}" Style="{StaticResource ToolbarButton}"
                             ToolTip="İşaretlenen kayıtların değerleri ana kaydın eş değeri olur; stok, geçmiş ve onaylar ana kayda taşınır. Geri alınamaz." />

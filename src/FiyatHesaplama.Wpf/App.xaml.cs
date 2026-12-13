@@ -56,6 +56,7 @@ public partial class App : Application
     {
         base.OnStartup(e);
         DispatcherUnhandledException += OnUnhandledException;
+        Behaviors.DataGridColumnSizing.Register();   // tüm tablolar: başlık sığsın, kenara çift tık = sığdır
 
         try
         {

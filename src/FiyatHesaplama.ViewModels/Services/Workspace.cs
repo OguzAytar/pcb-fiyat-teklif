@@ -278,6 +278,19 @@ public sealed class Workspace(IWorkspaceStore store, IPersistenceScheduler persi
         return merged;
     }
 
+    /// <summary>Bir eş değeri ana kayıttan ayırıp kendi kaydına çevirir (<see cref="PartMerge.Split"/>). Yeni kaydı döner.</summary>
+    public Part? SplitAlias(Guid partId, string alias)
+    {
+        if (FindPart(partId) is not { } main) return null;
+        var (updated, separated) = PartMerge.Split(main, alias);
+        Store(updated);
+        _parts.Add(separated);
+        persistence.Schedule($"part:{separated.Id}", () => store.SavePart(separated));
+        RebuildDerived();
+        Raise(WorkspaceChangeKind.Parts);
+        return separated;
+    }
+
     public int UsageOf(Part part) => PartUsage.GetValueOrDefault(Catalog.Find(part.Key)?.Id ?? part.Id);
 
     // ------------------------------------------------------------------ alternatifler

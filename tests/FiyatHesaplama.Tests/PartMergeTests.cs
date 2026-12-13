@@ -213,4 +213,48 @@ public sealed class PartMergeTests
         Assert.Equal(["OK"], panel.Rows.Select(r => r.Value));                    // OK işaretlenmediği için ayrı kaldı
         Assert.NotNull(workspace.Parts.SingleOrDefault(p => p.Value == "Onay"));
     }
+
+    [Fact]
+    public void Ayirma_EsDegerKendiKaydinaDoner_BomYeniKaydaBaglanir()
+    {
+        var boot = Button("BOOT") with { ValueAliases = ValueAliasList.Parse("ARTI; OK"), Description = "6x6" };
+        var product = new Product { Inputs = ReferenceData.P10, Bom = [Line("BOOT"), Line("ARTI"), Line("OK")] };
+        var workspace = new Workspace(new InMemoryStore(new WorkspaceData(Assumptions.Default, [product], [boot])), new ImmediatePersistence(), Clock);
+        workspace.Load();
+        Assert.Throws<ArgumentException>(() => PartMerge.Split(boot, "MENU"));
+
+        var arti = workspace.SplitAlias(boot.Id, "arti")!;                         // harf duyarsız; ad özgün yazımıyla
+
+        Assert.Equal(("ARTI", "SW_PUSH", "DTS-62R-V", "6x6", 3.76m), (arti.Value, arti.Package, arti.OzdisanCode, arti.Description, arti.UnitPrice!.Value));
+        Assert.NotEqual(boot.Id, arti.Id);
+        Assert.Empty(arti.ValueAliases);
+        Assert.Equal(["OK"], workspace.FindPart(boot.Id)!.ValueAliases);
+        var lines = workspace.Price(workspace.FindProduct(product.Id)!).Bom.Lines;
+        Assert.Equal(new[] { boot.Id, arti.Id, boot.Id }, lines.Select(l => l.Part!.Id));
+        Assert.Equal((2, 1), (workspace.UsageOf(workspace.FindPart(boot.Id)!), workspace.UsageOf(arti)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ParcaEkrani_BirlestirilenAdlarGorunur_AyirOnayla(bool confirm)
+    {
+        var boot = Button("BOOT") with { ValueAliases = ValueAliasList.Parse("ARTI; OK") };
+        var product = new Product { Inputs = ReferenceData.P10, Bom = [Line("ARTI"), Line("ARTI") with { Ref = "SW9" }] };
+        var workspace = new Workspace(new InMemoryStore(new WorkspaceData(Assumptions.Default, [product], [boot])), new ImmediatePersistence(), Clock);
+        workspace.Load();
+        var dialogs = new FakeDialogs(confirm);
+        var page = new PartsPageViewModel(workspace, dialogs, new WeakReferenceMessenger());
+        page.SelectedPart = page.AllParts.Single();
+        var panel = page.Merge;
+
+        Assert.Equal([new MergedAliasRow("ARTI", 2), new MergedAliasRow("OK", 0)], panel.Aliases);
+        Assert.StartsWith("Bu kayda birleştirilmiş 2 ad var.", panel.AliasesText);
+
+        panel.SplitCommand.Execute(panel.Aliases[0]);
+
+        Assert.Contains("2 BOM satırı yeni kayda bağlanır", dialogs.Messages.Single());
+        Assert.Equal(confirm ? 2 : 1, workspace.Parts.Count);
+        Assert.Equal(confirm ? ["OK"] : ["ARTI", "OK"], panel.Aliases.Select(a => a.Value));
+    }
 }

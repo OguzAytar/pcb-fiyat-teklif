@@ -60,6 +60,29 @@ public static class PartMerge
     }
 
     /// <summary>Kaynak kimliklerini hedefe çevirir (alternatif bağları, onaylar); değişmediyse aynı kimlik döner.</summary>
+    /// <summary>
+    /// Birleştirmeyi tek ad için geri alır: <paramref name="alias"/> ana kaydın eş değerlerinden çıkar ve aynı bilgilerle
+    /// (fiyat, kodlar, açıklama) o değerde yeni bir kayıt açılır. BOM'da o değeri kullanan satırlar tam anahtarla yeni
+    /// kayda bağlanır (tam anahtar eş değerden önce gelir). Stok ve bağlar ana kayıtta kalır: hangi hareketin hangi
+    /// addan geldiği birleştirmede tutulmaz.
+    /// </summary>
+    public static (Part Main, Part Separated) Split(Part main, string alias)
+    {
+        var value = alias.Trim();
+        if (!main.ValueAliases.Contains(value, StringComparer.OrdinalIgnoreCase))
+            throw new ArgumentException($"'{value}', '{main.Value}' kaydının eş değeri değil.", nameof(alias));
+        var separated = main with
+        {
+            Id = Guid.NewGuid(),
+            Value = main.ValueAliases.First(a => string.Equals(a, value, StringComparison.OrdinalIgnoreCase)),
+            ValueAliases = ValueAliasList.Empty,
+            MatchAnyValue = false,
+            IsPrimary = true,
+            LinkedAlternativeIds = [],
+        };
+        return (main with { ValueAliases = main.ValueAliases.Without(value) }, separated);
+    }
+
     public static Guid Remap(Guid id, IReadOnlySet<Guid> sources, Guid target) => sources.Contains(id) ? target : id;
 
     /// <summary>Başka bir parçanın elle bağları: kaynak → hedef, kendisine bağ ve tekrar atılır. Değişmediyse null.</summary>

@@ -26,6 +26,9 @@ public sealed partial class MergeCandidateRow(Part part, int stock, int usage) :
     [ObservableProperty] private bool _isChecked;
 }
 
+/// <summary>Ana kayda daha önce birleştirilmiş bir ad (eş değer) ve onu kullanan BOM satırı sayısı.</summary>
+public sealed record MergedAliasRow(string Value, int Usage);
+
 /// <summary>
 /// Parça Veritabanı'nda "Birleştir" sekmesi: seçili kayıt ana kayıttır; aynı kılıftaki diğer kayıtlar işaretsiz
 /// listelenir, kullanıcı aynı parça olanları işaretleyip birleştirir. İşaretlenenlerin değerleri eş değer olur, stok,
@@ -46,6 +49,11 @@ public sealed partial class PartMergeViewModel : ObservableObject
 
     public ObservableCollection<MergeCandidateRow> Rows { get; } = [];
 
+    /// <summary>Bu kayda birleştirilmiş adlar (eş değerler); yanlış birleştirilen "Ayır" ile kendi kaydına döner.</summary>
+    public ObservableCollection<MergedAliasRow> Aliases { get; } = [];
+
+    [ObservableProperty] private string _aliasesText = "";
+
     [ObservableProperty] private string _title = "Birleştir";
     [ObservableProperty] private string _emptyText = "";
     [ObservableProperty] private string _selectionText = "";
@@ -64,6 +72,8 @@ public sealed partial class PartMergeViewModel : ObservableObject
         var keep = Rows.Where(r => r.IsChecked).Select(r => r.Id).ToHashSet();
         foreach (var row in Rows) row.PropertyChanged -= OnRowChanged;
         Rows.Clear();
+        Aliases.Clear();
+        AliasesText = "";
 
         if (PartId is not { } id || _workspace.FindPart(id) is not { } target)
         {
@@ -74,6 +84,7 @@ public sealed partial class PartMergeViewModel : ObservableObject
         }
 
         Title = $"Ana kayıt: {target.Value} | {target.Package}" + (target.Description.Length > 0 ? $" — {target.Description}" : "");
+        RefreshAliases(target);
         foreach (var part in _merger.CandidatesFor(id))
         {
             var row = new MergeCandidateRow(part, _merger.StockOf(part.Id), _workspace.UsageOf(part))
@@ -87,6 +98,38 @@ public sealed partial class PartMergeViewModel : ObservableObject
         }
         EmptyText = Rows.Count == 0 ? $"'{target.Package}' kılıfında başka kayıt yok; birleştirilecek bir şey yok." : "";
         UpdateSelection();
+    }
+
+    private void RefreshAliases(Part target)
+    {
+        var usage = PartUsage.CountByKey(_workspace.Products);
+        foreach (var alias in target.ValueAliases)
+            Aliases.Add(new MergedAliasRow(alias, usage.GetValueOrDefault(PartKey.Create(alias, target.Package))));
+        AliasesText = (Aliases.Count, target.MatchAnyValue) switch
+        {
+            (0, false) => "Bu kayda birleştirilmiş ad yok.",
+            (0, true) => "Birleştirilmiş ad yok; 'Her değer' açık: bu kılıfta eşleşmeyen her satır bu kayda bağlanır.",
+            (var n, var any) => $"Bu kayda birleştirilmiş {n} ad var. Yanlış olanı seçip 'Ayır'a basın; kendi kaydına döner."
+                                + (any ? " ('Her değer' de açık: kapatmak için tablodaki kutuyu kaldırın.)" : ""),
+        };
+    }
+
+    /// <summary>
+    /// Bir adı ana kayıttan ayırır: aynı bilgilerle (fiyat, kod, açıklama) o adda yeni kayıt açılır, BOM satırları ona
+    /// bağlanır. Stok ana kayıtta kalır (birleştirmede hangi hareketin hangi addan geldiği tutulmaz).
+    /// </summary>
+    [RelayCommand]
+    private void Split(MergedAliasRow? row)
+    {
+        if (row is null || PartId is not { } id || _workspace.FindPart(id) is not { } target) return;
+        var message =
+            $"'{row.Value}' adı '{target.Value}' kaydından ayrılsın mı?\n\n" +
+            $"• '{row.Value} | {target.Package}' adında yeni bir kayıt açılır; fiyat, kodlar ve açıklama '{target.Value}' kaydından kopyalanır.\n" +
+            (row.Usage > 0 ? $"• Bu adı kullanan {row.Usage} BOM satırı yeni kayda bağlanır.\n" : "") +
+            $"• Stok ve hareket geçmişi '{target.Value}' kaydında kalır; gerekirse Stok ekranında sayım düzeltmesiyle aktarın.\n" +
+            "• Yeni kaydın açıklamasını ve fiyatını sonra düzenleyebilirsiniz.";
+        if (!_dialogs.Confirm("Birleştirilen adı ayır", message)) return;
+        _workspace.SplitAlias(id, row.Value);   // Changed → sayfa Refresh eder
     }
 
     private void OnRowChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
