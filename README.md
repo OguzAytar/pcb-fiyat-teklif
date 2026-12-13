@@ -19,8 +19,9 @@ Gereksinim: Windows 10/11, 64 bit.
 - **İskonto**: yüzde, tutar ya da hedef fiyat. Hangi alana yazarsanız o sabitlenir.
 - **Marj analizi**: efektif marj, başabaş ve taban fiyat; adet–fiyat tablosu; A/B senaryo karşılaştırma (marj, kur, adet).
 - **BOM ve parça veritabanı**: KiCad CSV içe aktarma, kılıf/değer eşleştirme, eşleşmeyen satır uyarıları, revizyon karşılaştırma.
+- **Alternatif parçalar**: aynı değer ve kılıfta birden çok marka (ana kayıt + alternatifler), elle bağlanan muadiller (ör. MAX3485ESA+ ↔ ST3485EB). Ürüne kalıcı ya da yalnızca bir teklife özel onay; teklif onayı müşteri fiyatını değiştirmez, stok ve satın almayı etkiler.
 - **Teklifler**: çok ürünlü sepet, satır ve sepet iskontosu, durum akışı (Taslak → Gönderildi → Onaylandı → Üretildi), gönderilince fiyatların dondurulması.
-- **Stok ve malzeme ihtiyacı**: siparişler için eksik malzeme listesi, Özdisan sepet dosyası.
+- **Stok ve malzeme ihtiyacı**: siparişler için eksik malzeme listesi, stokta bulunan alternatifler, tedarikçi sepet dosyası (Özdisan ya da parçalara yazılan LCSC, Mouser… kodlarıyla).
 - **Belgeler**: müşteriye PDF teklif (maliyet ve kâr içermez), iç kullanım için Excel raporu.
 - **Güvenlik**: otomatik yedekler, kur ve parça fiyatı yaşı uyarıları, eski ürün revizyonlarını arşivleme.
 
@@ -44,7 +45,7 @@ $env:FIYAT_EXCEL = "C:\yol\PCB_Fiyat_Hesaplama.xlsx"; dotnet test tests/FiyatHes
 Sürüm paketi (kurulum + taşınabilir zip; [Inno Setup 6](https://jrsoftware.org/isinfo.php) gerekir):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.0.0
+powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.1.0
 ```
 
 Proje yapısı: `Core` (hesap ve alan modeli, UI bağımsız) → `Data` (SQLite) ve `Interop` (Excel, PDF, CSV) → `ViewModels` (UI bağımsız) → `Wpf` (arayüz). Ayrıntılı şartname: [`prompt.md`](prompt.md).

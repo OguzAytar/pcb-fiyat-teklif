@@ -1,6 +1,6 @@
 # Sürüm paketi üretir: artifacts\installer\PcbFiyatTeklif-Setup-<sürüm>.exe ve artifacts\PcbFiyatTeklif-<sürüm>-portable.zip
-# Kullanım: powershell -ExecutionPolicy Bypass -File build.ps1 [-Version 1.0.0]
-param([string]$Version = "1.0.0")
+# Kullanım: powershell -ExecutionPolicy Bypass -File build.ps1 [-Version 1.1.0]
+param([string]$Version = "1.1.0")
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
