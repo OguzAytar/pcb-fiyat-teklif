@@ -27,11 +27,12 @@ public sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspaceSt
     public void SavePart(Part part) => database.InTransaction((c, tx) => WritePart(c, tx, part));
 
     public void DeletePart(Guid partId) =>
-        database.InTransaction((c, tx) => Exec(c, tx, "DELETE FROM parts WHERE id = $id", ("$id", partId.ToString())));
+        database.InTransaction((c, tx) => Exec(c, tx, "DELETE FROM part_alternatives WHERE part_id = $id OR alternative_id = $id; DELETE FROM parts WHERE id = $id",
+            ("$id", partId.ToString())));
 
     public void ReplaceAll(WorkspaceData data) => database.InTransaction((c, tx) =>
     {
-        Exec(c, tx, "DELETE FROM products; DELETE FROM parts;");   // BOM ve kademeler CASCADE ile silinir
+        Exec(c, tx, "DELETE FROM products; DELETE FROM parts; DELETE FROM part_alternatives;");   // BOM ve kademeler CASCADE ile silinir
         WriteAssumptions(c, tx, data.Assumptions);
         foreach (var product in data.Products) WriteProduct(c, tx, product);
         foreach (var part in data.Parts) WritePart(c, tx, part);
@@ -127,6 +128,7 @@ public sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspaceSt
                 Footprint = ReadString(r, "footprint"),
                 QuantityPerBoard = ReadInt(r, "quantity_per_board"),
                 Note = ReadString(r, "note"),
+                SubstitutePartId = ReadNullableGuid(r, "substitute_part_id"),
             });
         }
         return result;
@@ -134,6 +136,19 @@ public sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspaceSt
 
     private static List<Part> LoadParts(SqliteConnection c)
     {
+        var links = new Dictionary<Guid, List<Guid>>();
+        using (var cmd = c.CreateCommand())
+        {
+            cmd.CommandText = "SELECT part_id, alternative_id FROM part_alternatives";
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+            {
+                var partId = ReadGuid(r, "part_id");
+                if (!links.TryGetValue(partId, out var list)) links[partId] = list = [];
+                list.Add(ReadGuid(r, "alternative_id"));
+            }
+        }
+
         var breaks = new Dictionary<Guid, List<PriceBreak>>();
         using (var cmd = c.CreateCommand())
         {
@@ -172,6 +187,11 @@ public sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspaceSt
                     Location = ReadString(r, "location"),
                     Note = ReadString(r, "note"),
                     PriceBreaks = breaks.GetValueOrDefault(id) ?? [],
+                    ManufacturerPartNumber = ReadString(r, "mpn"),
+                    Tolerance = ReadString(r, "tolerance"),
+                    Rating = ReadString(r, "rating"),
+                    IsPrimary = ReadInt(r, "is_primary") != 0,
+                    LinkedAlternativeIds = (IReadOnlyList<Guid>?)links.GetValueOrDefault(id) ?? [],
                 });
             }
         }
@@ -240,12 +260,12 @@ public sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspaceSt
             var l = p.Bom[n];
             Exec(c, tx,
                 """
-                INSERT INTO bom_lines (id, product_id, sort_order, number, ref, value, footprint, quantity_per_board, note)
-                VALUES ($id, $product, $sort, $number, $ref, $value, $footprint, $qty, $note)
+                INSERT INTO bom_lines (id, product_id, sort_order, number, ref, value, footprint, quantity_per_board, note, substitute_part_id)
+                VALUES ($id, $product, $sort, $number, $ref, $value, $footprint, $qty, $note, $substitute)
                 """,
                 ("$id", l.Id.ToString()), ("$product", p.Id.ToString()), ("$sort", n), ("$number", l.Number),
                 ("$ref", l.Ref), ("$value", l.Value), ("$footprint", l.Footprint),
-                ("$qty", l.QuantityPerBoard), ("$note", l.Note));
+                ("$qty", l.QuantityPerBoard), ("$note", l.Note), ("$substitute", l.SubstitutePartId?.ToString()));
         }
     }
 
@@ -254,15 +274,23 @@ public sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspaceSt
         Exec(c, tx,
             """
             INSERT OR REPLACE INTO parts (id, value, package, ozdisan_code, manufacturer, description,
-                unit_price, match_type, moq, order_multiple, note, critical_level, location, price_date)
+                unit_price, match_type, moq, order_multiple, note, critical_level, location, price_date,
+                mpn, tolerance, rating, is_primary)
             VALUES ($id, $value, $package, $code, $manufacturer, $description, $price, $match, $moq, $multiple, $note,
-                $critical, $location, $priceDate)
+                $critical, $location, $priceDate, $mpn, $tolerance, $rating, $primary)
             """,
             ("$id", p.Id.ToString()), ("$value", p.Value), ("$package", p.Package), ("$code", p.OzdisanCode),
             ("$manufacturer", p.Manufacturer), ("$description", p.Description),
             ("$price", NullableDecimal(p.UnitPrice)), ("$match", p.MatchType.ToString()),
             ("$moq", p.MinimumOrderQuantity), ("$multiple", p.OrderMultiple), ("$note", p.Note),
-            ("$critical", p.CriticalLevel), ("$location", p.Location), ("$priceDate", NullableDate(p.PriceDate)));
+            ("$critical", p.CriticalLevel), ("$location", p.Location), ("$priceDate", NullableDate(p.PriceDate)),
+            ("$mpn", p.ManufacturerPartNumber), ("$tolerance", p.Tolerance), ("$rating", p.Rating), ("$primary", p.IsPrimary ? 1 : 0));
+
+        // Elle bağlar bu parçanın tarafında tutulur; karşı taraftakiler (alternative_id = bu) karşı parçanındır.
+        Exec(c, tx, "DELETE FROM part_alternatives WHERE part_id = $id", ("$id", p.Id.ToString()));
+        foreach (var alt in p.LinkedAlternativeIds.Distinct())
+            Exec(c, tx, "INSERT INTO part_alternatives (part_id, alternative_id) VALUES ($id, $alt)",
+                ("$id", p.Id.ToString()), ("$alt", alt.ToString()));
 
         Exec(c, tx, "DELETE FROM part_price_breaks WHERE part_id = $id", ("$id", p.Id.ToString()));
         foreach (var b in p.PriceBreaks)

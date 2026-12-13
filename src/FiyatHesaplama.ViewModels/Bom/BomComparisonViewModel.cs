@@ -90,7 +90,7 @@ public sealed partial class BomComparisonViewModel : ObservableObject
         var revision = NewRevision.Trim();
         _workspace.UpdateProduct(_productId, p => p with
         {
-            Bom = BomComparer.CarryNotes(p.Bom, _newBom),
+            Bom = BomSubstitutes.CarryOver(p.Bom, BomComparer.CarryNotes(p.Bom, _newBom)),   // not ve alternatif onayları korunur
             Revision = revision.Length > 0 ? revision : p.Revision,
         });
         Closed?.Invoke(this, new BomComparisonClosedEventArgs(true, _productId));
@@ -101,7 +101,7 @@ public sealed partial class BomComparisonViewModel : ObservableObject
     private void SaveAsNewRevision()
     {
         var current = _workspace.FindProduct(_productId);
-        var bom = current is null ? _newBom : BomComparer.CarryNotes(current.Bom, _newBom);
+        var bom = current is null ? _newBom : BomSubstitutes.CarryOver(current.Bom, BomComparer.CarryNotes(current.Bom, _newBom));
         var copy = _workspace.AddRevision(_productId, NewRevision, bom);
         if (copy is not null && ArchiveOldRevision) _workspace.SetArchived(_productId, true);
         Closed?.Invoke(this, new BomComparisonClosedEventArgs(copy is not null, copy?.Id));

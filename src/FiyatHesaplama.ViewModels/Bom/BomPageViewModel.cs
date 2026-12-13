@@ -22,10 +22,13 @@ public sealed partial class BomPageViewModel : PageViewModel, IRecipient<OpenBom
     private readonly IDialogService _dialogs;
     private readonly IFilePickerService _files;
     private readonly IMessenger _messenger;
+    private readonly MaterialPlanner? _planner;
 
     public BomPageViewModel(Workspace workspace, ProductSelection selection, IDialogService dialogs,
-        IFilePickerService files, IMessenger messenger) : base("BOM")
+        IFilePickerService files, IMessenger messenger, MaterialPlanner? planner = null) : base("BOM")
     {
+        _planner = planner;
+        if (planner is not null) planner.Changed += (_, _) => RefreshChoices();   // stok/rezervasyon değişti
         _workspace = workspace;
         _selection = selection;
         _dialogs = dialogs;
@@ -53,6 +56,14 @@ public sealed partial class BomPageViewModel : PageViewModel, IRecipient<OpenBom
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(DeleteLineCommand))]
     private BomLineViewModel? _selectedLine;
+
+    partial void OnSelectedLineChanged(BomLineViewModel? value) => RefreshChoices();
+
+    /// <summary>Seçili satırın parçası için seçenekler: ana kayıt ve alternatifleri (stok ve fiyatla).</summary>
+    public ObservableCollection<SubstituteChoice> LineChoices { get; } = [];
+
+    [ObservableProperty] private string _lineChoicesTitle = "";
+    [ObservableProperty] private string _lineChoicesHint = "";
 
     /// <summary>Yalnızca fiyatsız ("Yok") satırları göster.</summary>
     [ObservableProperty]
@@ -160,6 +171,28 @@ public sealed partial class BomPageViewModel : PageViewModel, IRecipient<OpenBom
         _messenger.Send(new NavigateMessage(typeof(PartsPageViewModel)));
     }
 
+    /// <summary>
+    /// Ürün düzeyinde alternatif onayı: satır artık seçilen parçayı kullanır (maliyet, ihtiyaç, stok). Ana kayda
+    /// dönmek onay istemez; alternatif seçmek farkları gösterip onay ister.
+    /// </summary>
+    [RelayCommand]
+    private void UseChoice(SubstituteChoice? choice)
+    {
+        if (choice is null || choice.IsCurrent || SelectedLine is not { } line || SelectedProduct is null) return;
+        if (!choice.IsBase)
+        {
+            var current = LineChoices.First(c => c.IsCurrent);
+            var diff = SubstituteChoice.Differences(current, choice);
+            var message = $"{line.Ref} ({line.Value} | {line.Package}) satırında {current.Title} yerine {choice.Title} kullanılsın mı?\n\n" +
+                          (diff.Length > 0 ? diff + "\n\n" : "") +
+                          $"Bu üründe kalıcıdır: maliyet, malzeme ihtiyacı ve stok düşümü bu parçayla hesaplanır.";
+            if (!_dialogs.Confirm("Alternatif parça onayı", message)) return;
+        }
+
+        line.SubstitutePartId = choice.IsBase ? null : choice.PartId;
+        SaveLines();
+    }
+
     /// <summary>Başka sayfadan gelen "bu ürünün BOM'unu aç" isteği; sayfaya geçişi gönderen yapar.</summary>
     public void Receive(OpenBomRequestedMessage message)
     {
@@ -252,6 +285,8 @@ public sealed partial class BomPageViewModel : PageViewModel, IRecipient<OpenBom
             if (byId.TryGetValue(line.Id, out var result))
             {
                 line.ApplyResult(result);
+                line.AlternativeCount = _workspace.Catalog.Resolve(result.Line).Primary is { } primary
+                    ? _workspace.Catalog.Alternatives(primary).Count : 0;
                 line.IsPriceStale = result.Part is { } part && _workspace.IsPriceStale(part);
             }
 
@@ -262,10 +297,41 @@ public sealed partial class BomPageViewModel : PageViewModel, IRecipient<OpenBom
 
         if (_workspace.Catalog.DuplicateKeys.Count > 0)
             Warning = (Warning is null ? "" : Warning + " ") +
-                      $"Parça veritabanında tekrar eden anahtar: {string.Join(", ", _workspace.Catalog.DuplicateKeys)}.";
+                      $"Parça veritabanında birden çok ana kayıt: {string.Join(", ", _workspace.Catalog.DuplicateKeys)}.";
+
+        RefreshChoices();
 
         // Filtre burada yeniden uygulanmaz: satır düzenlenirken koleksiyonu sıfırlamak DataGrid düzenlemesini bozar.
         // "Yalnızca fiyatsızlar" görünümü, kutucuk değişince yenilenir.
+    }
+
+    private void RefreshChoices()
+    {
+        LineChoices.Clear();
+        var product = SelectedProduct is null ? null : _workspace.FindProduct(SelectedProduct.Id);
+        var line = SelectedLine is null ? null : product?.Bom.FirstOrDefault(l => l.Id == SelectedLine.Id);
+        if (product is null || line is null)
+        {
+            LineChoicesTitle = "";
+            LineChoicesHint = "Alternatif parçaları görmek için bir satır seçin.";
+            return;
+        }
+
+        var resolved = _workspace.Catalog.Resolve(line);
+        LineChoicesTitle = $"{line.Ref} · {line.Value} | {resolved.Package}";
+        if (resolved.Primary is not { } primary)
+        {
+            LineChoicesHint = "Bu satır parça veritabanında eşleşmiyor; önce parçayı ekleyin.";
+            return;
+        }
+
+        var available = _planner?.StockStatus().ToDictionary(p => p.Key, p => p.Value.Available);
+        var quantity = line.QuantityPerBoard * Math.Max(1, product.Inputs.Quantity);
+        foreach (var choice in SubstituteChoice.For(primary, resolved.Effective!.Id, _workspace.Catalog, quantity, available))
+            LineChoices.Add(choice);
+        LineChoicesHint = LineChoices.Count == 1
+            ? "Bu parçanın tanımlı alternatifi yok. Parça Veritabanı'nda marka alternatifi ekleyebilir ya da muadil bağlayabilirsiniz."
+            : $"Fiyat {quantity} adetlik alıma göredir. Seçim bu üründe kalıcıdır; yalnızca bir teklif için değiştirmek isterseniz Teklifler ekranını kullanın.";
     }
 
     private void ApplyFilter()

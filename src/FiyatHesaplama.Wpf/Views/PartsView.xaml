@@ -16,13 +16,15 @@
     <DockPanel Margin="12">
         <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
             <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Width="240" Margin="0,0,8,0"
-                     ToolTip="Value, kılıf, Özdisan kodu, üretici veya açıklamada ara" />
+                     ToolTip="Value, kılıf, Özdisan kodu, üretici, üretici parça no veya açıklamada ara" />
             <ComboBox ItemsSource="{Binding MatchFilters}" SelectedItem="{Binding MatchFilter}" DisplayMemberPath="Name"
                       Width="130" Margin="0,0,8,0" />
             <CheckBox Content="Yalnızca kullanılmayanlar" IsChecked="{Binding OnlyUnused}" VerticalAlignment="Center" Margin="0,0,12,0" />
             <Button Content="Filtreyi temizle" Command="{Binding ClearFiltersCommand}" Style="{StaticResource ToolbarButton}" />
             <Button Content="Parça ekle" Command="{Binding AddCommand}" Style="{StaticResource ToolbarButton}" />
             <Button Content="Sil" Command="{Binding DeleteCommand}" Style="{StaticResource ToolbarButton}" />
+            <Button Content="Marka alternatifi ekle" Command="{Binding AddBrandAlternativeCommand}" Style="{StaticResource ToolbarButton}"
+                    ToolTip="Seçili parçayla aynı değer ve kılıfta yeni bir kayıt (ör. ROYALOHM 1K'nın yanına SAMSUNG 1K). Maliyet ana kayıttan hesaplanmaya devam eder." />
             <TextBlock Text="{Binding CountText}" VerticalAlignment="Center" Style="{StaticResource Hint}" Margin="8,0" />
         </WrapPanel>
 
@@ -33,6 +35,59 @@
         <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Margin="0,6,0,0"
                    Text="Fiyatlar TRY/adet, KDV hariç. Kademe biçimi: adet:fiyat; adet:fiyat (ör. 1:0,85; 10:0,40). Kademe girilirse tek fiyat yerine kullanılır. Eşleşme türü 'Yok' olan parça BOM'da fiyatsız sayılır." />
 
+        <!-- Alternatifler (seçili parça): aynı değer+kılıf otomatik, diğerleri elle bağlanır. Kullanmak için BOM ya da Teklifler'de onay gerekir. -->
+        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource InputBorder}" BorderThickness="0,1,0,0" Padding="0,8,0,0" Margin="0,8,0,0"
+                DataContext="{Binding Alternatives}">
+            <DockPanel Height="210">
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                    <Button DockPanel.Dock="Right" Content="Bu kaydı ana yap" Command="{Binding MakeSelectedPrimaryCommand}" Style="{StaticResource ToolbarButton}"
+                            ToolTip="Bu değer ve kılıftaki maliyet artık bu kayıttan hesaplanır; eski ana kayıt alternatif olur." />
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,6,0,0" IsEnabled="{Binding HasPart}">
+                    <TextBlock Text="Elle bağla:" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <ComboBox ItemsSource="{Binding LinkCandidates}" SelectedItem="{Binding LinkCandidate}" DisplayMemberPath="Name"
+                              IsEditable="True" IsTextSearchEnabled="True" TextSearch.TextPath="Name" Width="360"
+                              ToolTip="Farklı değer ya da kılıftaki muadil (ör. MAX3485ESA+ için ST3485EB). Yazarak arayabilirsiniz." />
+                    <Button Content="Alternatif olarak bağla" Command="{Binding LinkCommand}" Style="{StaticResource ToolbarButton}" Margin="8,0,0,0" />
+                    <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="12,0,0,0" TextWrapping="Wrap"
+                               Text="Bağ iki yönlüdür. Bir üründe ya da teklifte kullanmak için BOM veya Teklifler ekranında onay verin." />
+                </StackPanel>
+                <Grid>
+                    <DataGrid ItemsSource="{Binding Rows}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+                              GridLinesVisibility="Horizontal" CellStyle="{StaticResource SoftSelectionCell}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Value" Binding="{Binding Value}" Width="130" />
+                            <DataGridTextColumn Header="Kılıf" Binding="{Binding Package}" Width="110" />
+                            <DataGridTextColumn Header="Üretici" Binding="{Binding Manufacturer}" Width="110" />
+                            <DataGridTextColumn Header="Üretici parça no" Binding="{Binding ManufacturerPartNumber}" Width="130" />
+                            <DataGridTextColumn Header="Tolerans" Binding="{Binding Tolerance}" Width="70" />
+                            <DataGridTextColumn Header="Güç / gerilim" Binding="{Binding Rating}" Width="95" />
+                            <DataGridTextColumn Header="Fiyat" Binding="{Binding Price}" Width="80" ElementStyle="{StaticResource MoneyCell}" />
+                            <DataGridTextColumn Header="Min. alım" Binding="{Binding MinimumOrderQuantity}" Width="70" ElementStyle="{StaticResource MoneyCell}" />
+                            <DataGridTextColumn Header="İlişki" Binding="{Binding Relation}" Width="110" />
+                            <DataGridTemplateColumn Width="*">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="Ana yap" Padding="8,0" Margin="2,1"
+                                                    Command="{Binding DataContext.MakePrimaryCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}"
+                                                    Visibility="{Binding CanMakePrimary, Converter={StaticResource BoolToVisibility}}" />
+                                            <Button Content="Bağı kaldır" Padding="8,0" Margin="2,1"
+                                                    Command="{Binding DataContext.UnlinkCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}"
+                                                    Visibility="{Binding CanUnlink, Converter={StaticResource BoolToVisibility}}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="8,32,8,0"
+                               Visibility="{Binding EmptyText, Converter={StaticResource EmptyToCollapsed}}" />
+                </Grid>
+            </DockPanel>
+        </Border>
+
         <DataGrid ItemsSource="{Binding VisibleParts}" SelectedItem="{Binding SelectedPart}"
                   AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
                   HeadersVisibility="Column" GridLinesVisibility="Horizontal" FrozenColumnCount="2">
@@ -41,7 +96,7 @@
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding IsDuplicateKey}" Value="True">
                             <Setter Property="Background" Value="{StaticResource WarningBackground}" />
-                            <Setter Property="ToolTip" Value="Bu anahtar birden çok kez var; BOM yalnızca ilkini kullanır." />
+                            <Setter Property="ToolTip" Value="Bu değer ve kılıfta birden çok ana kayıt var; BOM yalnızca ilkini kullanır. Alternatifler panelinden birini ana yapın." />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding HasError}" Value="True">
                             <Setter Property="Background" Value="{StaticResource ErrorBackground}" />
@@ -52,6 +107,18 @@
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Value" Binding="{Binding Value}" Width="130" />
                 <DataGridTextColumn Header="Kılıf" Binding="{Binding Package}" Width="110" />
+                <DataGridTextColumn Header="Rol" Binding="{Binding RoleText}" IsReadOnly="True" Width="54">
+                    <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Margin" Value="4,0" />
+                            <Setter Property="ToolTip" Value="Aynı değer ve kılıfta birden çok marka varsa: maliyet 'Ana' kayıttan hesaplanır, diğerleri alternatiftir." />
+                            <Style.Triggers>
+                                <Trigger Property="Text" Value="Ana"><Setter Property="FontWeight" Value="SemiBold" /></Trigger>
+                                <Trigger Property="Text" Value="Alt."><Setter Property="Foreground" Value="{StaticResource MutedForeground}" /></Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </DataGridTextColumn.ElementStyle>
+                </DataGridTextColumn>
                 <DataGridTextColumn Header="Birim fiyat" Binding="{Binding UnitPrice.Text}" Width="85" ElementStyle="{StaticResource NumericCell}" />
                 <DataGridTextColumn Header="Kademeler" Binding="{Binding PriceBreaksText}" Width="150" />
                 <DataGridTemplateColumn Header="Fiyat tarihi" Width="95" IsReadOnly="True" SortMemberPath="PriceDateText">
@@ -91,6 +158,10 @@
                 <DataGridTextColumn Header="Kullanım" Binding="{Binding UsageCount}" IsReadOnly="True" Width="70" ElementStyle="{StaticResource NumericCell}" />
                 <DataGridTextColumn Header="Özdisan kodu" Binding="{Binding OzdisanCode}" Width="120" />
                 <DataGridTextColumn Header="Üretici" Binding="{Binding Manufacturer}" Width="120" />
+                <DataGridTextColumn Header="Üretici parça no" Binding="{Binding ManufacturerPartNumber}" Width="130" />
+                <DataGridTextColumn Header="Tolerans" Binding="{Binding Tolerance}" Width="70" />
+                <DataGridTextColumn Header="Güç / gerilim" Binding="{Binding Rating}" Width="95" />
+                <DataGridTextColumn Header="Alt." Binding="{Binding AlternativeCount}" IsReadOnly="True" Width="40" ElementStyle="{StaticResource NumericCell}" />
                 <DataGridTextColumn Header="Açıklama" Binding="{Binding Description}" Width="220" />
                 <DataGridTextColumn Header="Not" Binding="{Binding Note}" Width="*" MinWidth="120" />
             </DataGrid.Columns>

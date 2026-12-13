@@ -212,9 +212,22 @@ public sealed class Workspace(IWorkspaceStore store, IPersistenceScheduler persi
     public void SavePart(Part part, object? source = null)
     {
         var index = _parts.FindIndex(p => p.Id == part.Id);
-        part = PriceAge.Stamp(part, index >= 0 ? _parts[index] : null, Today);
-        if (index >= 0 && _parts[index] == part) return;
+        var previous = index >= 0 ? _parts[index] : null;
+        part = PriceAge.Stamp(part, previous, Today);
+
+        // Bir anahtarın tek "ana" kaydı olur. Yeni kayıt ya da anahtarı değişen kayıt mevcut anayı ele geçirmez
+        // (alternatif olarak girer); alternatif bir kaydın açıkça "ana" yapılması ise eski anayı alternatife çevirir.
+        var demoted = new List<Part>();
+        var rivals = _parts.Where(p => p.Id != part.Id && p.IsPrimary && SameKey(p, part)).ToList();
+        if (part.IsPrimary && rivals.Count > 0)
+        {
+            if (previous is { IsPrimary: false } && SameKey(previous, part)) demoted.AddRange(rivals.Select(p => p with { IsPrimary = false }));
+            else if (previous is null || !SameKey(previous, part)) part = part with { IsPrimary = false };
+        }
+
+        if (index >= 0 && _parts[index] == part && demoted.Count == 0) return;
         if (index >= 0) _parts[index] = part; else _parts.Add(part);
+        foreach (var d in demoted) Store(d);
 
         persistence.Schedule($"part:{part.Id}", () => store.SavePart(part));
         RebuildDerived();
@@ -224,12 +237,75 @@ public sealed class Workspace(IWorkspaceStore store, IPersistenceScheduler persi
     public void DeletePart(Guid id)
     {
         if (_parts.RemoveAll(p => p.Id == id) == 0) return;
+        foreach (var other in _parts.Where(p => p.LinkedAlternativeIds.Contains(id)).ToList())
+            Store(other with { LinkedAlternativeIds = other.LinkedAlternativeIds.Where(x => x != id).ToList() });
         persistence.Schedule($"part:{id}", () => store.DeletePart(id));
         RebuildDerived();
         Raise(WorkspaceChangeKind.Parts);
     }
 
     public int UsageOf(Part part) => PartUsage.GetValueOrDefault(part.Key);
+
+    // ------------------------------------------------------------------ alternatifler
+
+    /// <summary>Kaydı kendi Değer + Kılıf anahtarının ana kaydı yapar; maliyet artık bundan hesaplanır.</summary>
+    public void SetPrimary(Guid partId)
+    {
+        if (FindPart(partId) is { IsPrimary: false } part) SavePart(part with { IsPrimary = true });
+        else if (FindPart(partId) is { } p && !Catalog.IsPrimaryOfKey(p))
+        {
+            // Eski veride birden çok "ana" olabilir: diğerlerini alternatife çevir.
+            foreach (var rival in _parts.Where(x => x.Id != p.Id && x.IsPrimary && SameKey(x, p)).ToList()) Store(rival with { IsPrimary = false });
+            RebuildDerived();
+            Raise(WorkspaceChangeKind.Parts);
+        }
+    }
+
+    /// <summary>İki parçayı elle alternatif olarak bağlar (iki yönlü; bağ yalnızca <paramref name="a"/> tarafında saklanır).</summary>
+    public void LinkAlternatives(Guid a, Guid b)
+    {
+        if (a == b || FindPart(a) is not { } part || FindPart(b) is null) return;
+        if (part.LinkedAlternativeIds.Contains(b) || FindPart(b)!.LinkedAlternativeIds.Contains(a)) return;
+        Store(part with { LinkedAlternativeIds = [.. part.LinkedAlternativeIds, b] });
+        RebuildDerived();
+        Raise(WorkspaceChangeKind.Parts);
+    }
+
+    /// <summary>Elle bağı kaldırır (hangi tarafta saklandığına bakmadan).</summary>
+    public void UnlinkAlternatives(Guid a, Guid b)
+    {
+        var changed = false;
+        foreach (var (owner, other) in new[] { (a, b), (b, a) })
+            if (FindPart(owner) is { } part && part.LinkedAlternativeIds.Contains(other))
+            {
+                Store(part with { LinkedAlternativeIds = part.LinkedAlternativeIds.Where(x => x != other).ToList() });
+                changed = true;
+            }
+        if (!changed) return;
+        RebuildDerived();
+        Raise(WorkspaceChangeKind.Parts);
+    }
+
+    /// <summary>
+    /// Ürün düzeyinde alternatif onayı: BOM satırı artık bu parçayı kullanır (maliyet, ihtiyaç, stok).
+    /// <paramref name="partId"/> null ise onay kaldırılır, ana kayda dönülür.
+    /// </summary>
+    public void SetSubstitute(Guid productId, Guid bomLineId, Guid? partId, object? source = null) =>
+        UpdateProduct(productId, p => p with
+        {
+            Bom = p.Bom.Select(l => l.Id == bomLineId ? l with { SubstitutePartId = partId } : l).ToList(),
+        }, source);
+
+    private static bool SameKey(Part a, Part b) => string.Equals(a.Key, b.Key, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Bellekteki kaydı değiştirir ve kaydetmeyi planlar (katalog ve olay çağıranın işi).</summary>
+    private void Store(Part part)
+    {
+        var index = _parts.FindIndex(p => p.Id == part.Id);
+        if (index < 0) return;
+        _parts[index] = part;
+        persistence.Schedule($"part:{part.Id}", () => store.SavePart(part));
+    }
 
     // ------------------------------------------------------------------ yardımcılar
 

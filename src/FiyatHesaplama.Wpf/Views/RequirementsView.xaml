@@ -106,6 +106,15 @@
                         <DataGridTextColumn Header="Birim fiyat" Binding="{Binding UnitPrice}" Width="76" ElementStyle="{StaticResource MoneyCell}" />
                         <DataGridTextColumn Header="Tutar" Binding="{Binding Amount}" Width="80" ElementStyle="{StaticResource MoneyCell}" />
                         <DataGridTextColumn Header="Kullanıldığı ürünler" Binding="{Binding UsedIn}" Width="200" />
+                        <DataGridTextColumn Header="Alternatif stokta" Binding="{Binding AlternativesInStock}" Width="220">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{StaticResource OkForeground}" />
+                                    <Setter Property="Margin" Value="4,0" />
+                                    <Setter Property="ToolTip" Value="Eksik parçanın stokta olan alternatifleri. Kullanmak için ürünün BOM'unda ya da teklifin 'Alternatif parçalar' bölümünde onay verin." />
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
                     </DataGrid.Columns>
                 </DataGrid>
 

@@ -50,6 +50,31 @@ public sealed record Part
     public string Manufacturer { get; init; } = "";
     public string Description { get; init; } = "";
 
+    /// <summary>Üretici parça numarası (ör. MAX3485ESA+). Değer (Value) tasarımdaki addır; bu, alınan gerçek parçadır.</summary>
+    public string ManufacturerPartNumber { get; init; } = "";
+
+    /// <summary>Tolerans (ör. "%1"). Bilgi amaçlı; alternatifleri karşılaştırırken gösterilir.</summary>
+    public string Tolerance { get; init; } = "";
+
+    /// <summary>Güç / gerilim / akım değeri (ör. "1/8W", "50V"). Bilgi amaçlı.</summary>
+    public string Rating { get; init; } = "";
+
+    /// <summary>
+    /// Aynı Değer + Kılıf için birden çok kayıt (ör. ROYALOHM ve SAMSUNG 1K) varsa BOM eşleştirmesi ve maliyet
+    /// "ana" kayıttan yapılır; diğerleri otomatik olarak alternatiftir. Tek kayıtlı anahtarda her zaman anadır.
+    /// </summary>
+    public bool IsPrimary { get; init; } = true;
+
+    /// <summary>
+    /// Elle bağlanan alternatifler (farklı değer/kılıf, ör. MAX3485ESA+ ↔ ST3485EB). Bağ iki yönlüdür ve geçişlidir;
+    /// bir tarafta kayıtlı olması yeter (<see cref="PartCatalog.Alternatives"/>). Alternatif olmak yalnızca adaylıktır:
+    /// kullanmak için ürün ya da teklif düzeyinde onay gerekir.
+    /// </summary>
+    public IReadOnlyList<Guid> LinkedAlternativeIds { get; init; } = [];
+
+    /// <summary>Listelerde kısa tanım: "MAX3485ESA · Maxim · %1 · 1/8W".</summary>
+    public string Summary => string.Join(" · ", new[] { ManufacturerPartNumber.Length > 0 ? ManufacturerPartNumber : Value, Manufacturer, Tolerance, Rating }.Where(s => s.Length > 0));
+
     /// <summary>Birim fiyat, TRY, KDV hariç. Kademe tanımlıysa kademeler önceliklidir.</summary>
     public decimal? UnitPrice { get; init; }
 

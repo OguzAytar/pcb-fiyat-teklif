@@ -102,6 +102,31 @@ public sealed class QuoteBook
         Replace(index, updated, source);
     }
 
+    /// <summary>
+    /// Teklife özel alternatif parça onayı: <paramref name="lineId"/> satırında <paramref name="partId"/> yerine
+    /// <paramref name="substituteId"/> kullanılır (null = onayı kaldır). Müşteri fiyatı ve donmuş değerler değişmez;
+    /// rezervasyon, malzeme ihtiyacı ve üretimde stok düşümü değişir. <see cref="Quote.AllowsSubstitution"/> gerekir.
+    /// </summary>
+    /// <returns>Değişiklik yapıldıysa true.</returns>
+    public bool SetSubstitution(Guid quoteId, Guid lineId, Guid partId, Guid? substituteId)
+    {
+        var index = _quotes.FindIndex(q => q.Id == quoteId);
+        if (index < 0 || !_quotes[index].AllowsSubstitution) return false;
+
+        var quote = _quotes[index];
+        var lines = quote.Lines.Select(l =>
+        {
+            if (l.Id != lineId) return l;
+            var map = l.Substitutions.Where(kv => kv.Key != partId).ToDictionary();
+            if (substituteId is { } s && s != partId) map[partId] = s;
+            return l with { Substitutions = map.Count == 0 ? QuoteLine.NoSubstitutions : map };
+        }).ToList();
+
+        if (lines.SequenceEqual(quote.Lines, ReferenceEqualityComparer.Instance)) return false;
+        Replace(index, quote with { Lines = lines }, source: null);
+        return true;
+    }
+
     /// <exception cref="InvalidOperationException">Geçiş izinli değilse veya satırlar hesaplanamıyorsa.</exception>
     public Quote ChangeStatus(Guid id, QuoteStatus to)
     {

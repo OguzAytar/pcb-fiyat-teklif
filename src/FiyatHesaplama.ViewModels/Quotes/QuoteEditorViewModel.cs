@@ -24,13 +24,15 @@ public sealed partial class QuoteEditorViewModel : ObservableObject, IDisposable
     private readonly Workspace _workspace;
     private readonly IDialogService _dialogs;
     private readonly DocumentExports? _exports;
+    private readonly MaterialPlanner? _planner;
     private bool _isLoading;
 
     /// <param name="exports">Dışa aktarma (PDF/Excel). null ise düğmeler pasif (testler).</param>
     public QuoteEditorViewModel(Guid quoteId, QuoteBook book, Workspace workspace, IDialogService dialogs,
-        DocumentExports? exports = null)
+        DocumentExports? exports = null, MaterialPlanner? planner = null)
     {
         _exports = exports;
+        _planner = planner;
         QuoteId = quoteId;
         _book = book;
         _workspace = workspace;
@@ -42,6 +44,7 @@ public sealed partial class QuoteEditorViewModel : ObservableObject, IDisposable
 
         _book.Changed += OnBookChanged;
         RebuildProductOptions();
+        if (_planner is not null) _planner.Changed += OnPlannerChanged;
         Reload();
     }
 
@@ -57,6 +60,111 @@ public sealed partial class QuoteEditorViewModel : ObservableObject, IDisposable
     public NumericInput AddQuantity { get; }
 
     private Quote Quote => _book.Find(QuoteId) ?? throw new InvalidOperationException("Teklif bulunamadı.");
+
+    // ------------------------------------------------------------ teklife özel alternatif parçalar
+
+    /// <summary>Seçili teklif satırı: alttaki alternatif paneli onun ürününü gösterir.</summary>
+    [ObservableProperty] private QuoteLineViewModel? _selectedLine;
+
+    partial void OnSelectedLineChanged(QuoteLineViewModel? value) => RefreshSubstitutions();
+
+    /// <summary>Seçili satırın ürününde alternatifi olan parçalar.</summary>
+    public ObservableCollection<QuoteSubstitutionRow> SubstitutionRows { get; } = [];
+
+    [ObservableProperty] private string _substitutionTitle = "";
+    [ObservableProperty] private string _substitutionHint = "";
+
+    /// <summary>İç bilgi: onaylı alternatiflerle birim maliyet farkı (müşteri fiyatı değişmez).</summary>
+    [ObservableProperty] private string? _substitutionCostText;
+
+    /// <summary>Bu durumda alternatif değiştirilebilir mi (taslak, gönderildi, onaylandı)?</summary>
+    [ObservableProperty] private bool _canSubstitute;
+
+    private void RefreshSubstitutions()
+    {
+        foreach (var row in SubstitutionRows) row.Chosen -= OnSubstituteChosen;
+        SubstitutionRows.Clear();
+        SubstitutionCostText = null;
+
+        var quote = _book.Find(QuoteId);
+        var line = SelectedLine is null ? null : quote?.Lines.FirstOrDefault(l => l.Id == SelectedLine.Id);
+        var product = line is null ? null : _workspace.FindProduct(line.ProductId);
+        if (quote is null || line is null || product is null)
+        {
+            SubstitutionTitle = "";
+            SubstitutionHint = "Stokta olmayan bir parça yerine alternatif kullanmak için yukarıdan bir satır seçin.";
+            CanSubstitute = false;
+            return;
+        }
+
+        CanSubstitute = quote.AllowsSubstitution;
+        SubstitutionTitle = $"{product.Name} × {line.Quantity}";
+        var catalog = _workspace.Catalog;
+        var available = AvailableFor(quote);
+
+        // Ürünün kullandığı parça (ürün düzeyindeki onay dahil) başına bir satır; yalnızca alternatifi olanlar.
+        var groups = product.Bom
+            .Select(b => (Bom: b, Part: catalog.Resolve(b).Effective))
+            .Where(x => x.Part is not null && catalog.Alternatives(x.Part).Count > 0)
+            .GroupBy(x => x.Part!.Id);
+        foreach (var g in groups)
+        {
+            var basePart = g.First().Part!;
+            var needed = g.Sum(x => x.Bom.QuantityPerBoard) * line.Quantity;
+            var current = line.Substitutions.TryGetValue(basePart.Id, out var s) && catalog.AreAlternatives(basePart.Id, s) ? s : basePart.Id;
+            var row = new QuoteSubstitutionRow(basePart.Id, string.Join(", ", g.Select(x => x.Bom.Ref)), needed,
+                SubstituteChoice.For(basePart, current, catalog, needed, available, baseLabel: "Üründeki"));
+            row.Chosen += OnSubstituteChosen;
+            SubstitutionRows.Add(row);
+        }
+
+        SubstitutionHint = SubstitutionRows.Count == 0
+            ? "Bu ürünün parçalarında tanımlı alternatif yok (Parça Veritabanı'nda tanımlanır)."
+            : !quote.AllowsSubstitution
+                ? "Üretilmiş ya da iptal edilmiş teklifte alternatif değiştirilemez."
+                : "Seçim yalnızca bu teklif içindir: müşteri fiyatı değişmez; rezervasyon, malzeme ihtiyacı ve üretimde stok düşümü seçilen parçayla yapılır.";
+
+        if (line.Substitutions.Count > 0)
+        {
+            var assumptions = _workspace.Assumptions;
+            var normal = Core.Pricing.ProductPricingService.Price(product, catalog, assumptions, line.Quantity).Cost?.TotalCost;
+            var withSubs = Core.Pricing.ProductPricingService.Price(product, catalog, assumptions, line.Quantity, null, line.Substitutions).Cost?.TotalCost;
+            if (normal is { } n && withSubs is { } w)
+                SubstitutionCostText = w == n
+                    ? "Alternatiflerle birim maliyet değişmiyor."
+                    : $"Alternatiflerle birim maliyet {(w > n ? "+" : "−")}{TrFormat.Money(Math.Abs(w - n))} TL/kart (iç bilgi; müşteri fiyatı değişmez).";
+        }
+    }
+
+    /// <summary>
+    /// Kullanılabilir stok. Onaylı teklifin kendi rezervasyonu geri eklenir: yoksa kendi ihtiyacı kendi önünü keserdi.
+    /// </summary>
+    private IReadOnlyDictionary<Guid, int>? AvailableFor(Quote quote)
+    {
+        if (_planner is null) return null;
+        var own = _planner.Reservations().GetValueOrDefault(quote.Id);
+        return _planner.StockStatus().ToDictionary(p => p.Key, p => p.Value.Available + (own?.GetValueOrDefault(p.Key) ?? 0));
+    }
+
+    private void OnSubstituteChosen(object? sender, SubstituteChoice choice)
+    {
+        var row = (QuoteSubstitutionRow)sender!;
+        if (SelectedLine is not { } line || !CanSubstitute) { RefreshSubstitutions(); return; }
+
+        if (!choice.IsBase && row.Current is { } current)
+        {
+            var diff = SubstituteChoice.Differences(current, choice);
+            var message = $"{Number} teklifinde {SubstitutionTitle} satırının {row.Refs} referanslarında {current.Title} yerine {choice.Title} kullanılsın mı?\n\n" +
+                          (diff.Length > 0 ? diff + "\n\n" : "") +
+                          "Yalnızca bu teklif için geçerlidir; müşteri fiyatı değişmez. Rezervasyon, malzeme ihtiyacı ve üretimde stok düşümü bu parçayla yapılır.";
+            if (!_dialogs.Confirm("Alternatif parça onayı (bu teklif)", message)) { RefreshSubstitutions(); return; }
+        }
+
+        if (!_book.SetSubstitution(QuoteId, line.Id, row.BasePartId, choice.IsBase ? null : choice.PartId))
+            RefreshSubstitutions();      // değişmedi (ör. durum izin vermiyor): seçimi geri al
+    }
+
+    private void OnPlannerChanged(object? sender, EventArgs e) => RefreshSubstitutions();
 
     // ------------------------------------------------------------ başlık
 
@@ -308,6 +416,7 @@ public sealed partial class QuoteEditorViewModel : ObservableObject, IDisposable
         }
 
         ShowTotals(pricing.Totals);
+        RefreshSubstitutions();
     }
 
     /// <summary>Taslak teklifin ürünlerinde fiyatı eski farklı parça sayısı.</summary>
@@ -363,6 +472,7 @@ public sealed partial class QuoteEditorViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _book.Changed -= OnBookChanged;
+        if (_planner is not null) _planner.Changed -= OnPlannerChanged;
         foreach (var line in Lines) line.Changed -= OnLineChanged;
     }
 }

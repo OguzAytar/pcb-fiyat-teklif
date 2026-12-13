@@ -26,7 +26,8 @@ public sealed partial class QuoteChoice(Guid id, string title, QuoteStatus statu
 public sealed record RequirementRow(
     string OzdisanCode, string Value, string Package, string Manufacturer,
     int Gross, int Stock, int Reserved, int Available, int Net, int Moq, int Multiple, int ToBuy, int Excess,
-    string UnitPrice, string Amount, string UsedIn, bool CoveredByStock, bool HasExcess, bool IsNegativeAvailable);
+    string UnitPrice, string Amount, string UsedIn, bool CoveredByStock, bool HasExcess, bool IsNegativeAvailable,
+    string AlternativesInStock = "");
 
 /// <summary>
 /// "Malzeme İhtiyacı" sayfası (prompt.md bölüm 13–14). Kaynak: tek ürün × adet ya da bir/birden çok teklif.
@@ -227,9 +228,21 @@ public sealed partial class RequirementsPageViewModel : PageViewModel
         return selected.SelectMany(q => Demand.FromQuote(q, _workspace.FindProduct)).ToList();
     }
 
+    /// <summary>
+    /// Eksik parçanın kullanılabilir stoğu olan alternatifleri: "MAX3485ESA · Maxim (40)". Kullanmak için ürünün
+    /// BOM'unda ya da teklifte onay verilir; buradaki liste yalnızca yol gösterir.
+    /// </summary>
+    private string AlternativesInStock(Core.Bom.Part part, IReadOnlyDictionary<Guid, PartStockStatus> stock) =>
+        string.Join(", ", _workspace.Catalog.Alternatives(part)
+            .Select(a => (Part: a, Available: stock.GetValueOrDefault(a.Id)?.Available ?? 0))
+            .Where(x => x.Available > 0)
+            .OrderByDescending(x => x.Available)
+            .Select(x => $"{x.Part.Summary} ({x.Available})"));
+
     private void Show(RequirementResult r)
     {
         Lines.Clear();
+        var stock = _planner.StockStatus();
         foreach (var l in r.Lines)
         {
             Lines.Add(new RequirementRow(
@@ -238,7 +251,8 @@ public sealed partial class RequirementsPageViewModel : PageViewModel
                 l.ToBuy, l.Excess,
                 l.UnitPrice is { } p ? TrFormat.Money(p) : "fiyat yok",
                 TrFormat.Money(l.Amount), string.Join(", ", l.UsedIn),
-                l.CoveredByStock, l.ToBuy > l.Net, l.Available < 0));
+                l.CoveredByStock, l.ToBuy > l.Net, l.Available < 0,
+                l.Net > 0 ? AlternativesInStock(l.Part, stock) : ""));
         }
 
         Unmatched.Clear();

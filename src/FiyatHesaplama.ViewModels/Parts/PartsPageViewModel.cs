@@ -30,11 +30,15 @@ public sealed partial class PartsPageViewModel : PageViewModel,
         _workspace = workspace;
         _dialogs = dialogs;
         _matchFilter = MatchFilters[0];
+        Alternatives = new PartAlternativesViewModel(workspace);
         messenger.RegisterAll(this);
 
         _workspace.Changed += (_, e) => OnWorkspaceChanged(e);
         Rebuild();
     }
+
+    /// <summary>Seçili parçanın alternatifleri (alt panel).</summary>
+    public PartAlternativesViewModel Alternatives { get; }
 
     public ObservableCollection<PartViewModel> AllParts { get; } = [];
     public ObservableCollection<PartViewModel> VisibleParts { get; } = [];
@@ -50,8 +54,10 @@ public sealed partial class PartsPageViewModel : PageViewModel,
     [ObservableProperty] private bool _onlyUnused;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(DeleteCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteCommand), nameof(AddBrandAlternativeCommand))]
     private PartViewModel? _selectedPart;
+
+    partial void OnSelectedPartChanged(PartViewModel? value) => Alternatives.Show(value?.Id);
 
     [ObservableProperty] private string _countText = "";
     [ObservableProperty] private string? _warning;
@@ -75,6 +81,24 @@ public sealed partial class PartsPageViewModel : PageViewModel,
     }
 
     private bool HasSelection() => SelectedPart is not null;
+
+    /// <summary>
+    /// Aynı Değer + Kılıf'la yeni bir marka kaydı (ör. ROYALOHM 1K'nın yanına SAMSUNG 1K). Ana kayıt değişmez;
+    /// yeni kayıt otomatik olarak alternatifi olur. Fiyat, üretici ve özellikler sonra girilir.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private void AddBrandAlternative()
+    {
+        if (_workspace.FindPart(SelectedPart!.Id) is not { } source) return;
+        AddPart(new Part
+        {
+            Value = source.Value,
+            Package = source.Package,
+            Description = source.Description,
+            MatchType = source.MatchType,
+            IsPrimary = false,
+        });
+    }
 
     [RelayCommand]
     private void ClearFilters()
@@ -155,20 +179,29 @@ public sealed partial class PartsPageViewModel : PageViewModel,
     /// <summary>Kullanım sayıları, tekrar eden anahtarlar ve sayaç metni.</summary>
     private void RefreshStatus()
     {
-        var duplicates = AllParts.GroupBy(p => p.Key, StringComparer.OrdinalIgnoreCase)
-            .Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Aynı anahtarda birden çok kayıt artık olağan (marka alternatifleri); sorun yalnızca birden çok "ana" olması.
+        var catalog = _workspace.Catalog;
+        var duplicates = catalog.DuplicateKeys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var groupSizes = AllParts.GroupBy(p => p.Key, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
 
         foreach (var p in AllParts)
         {
             p.UsageCount = _workspace.PartUsage.GetValueOrDefault(p.Key);
             p.IsDuplicateKey = duplicates.Contains(p.Key);
+            if (catalog.FindById(p.Id) is { } part)
+            {
+                p.RoleText = groupSizes.GetValueOrDefault(p.Key) > 1 ? (catalog.IsPrimaryOfKey(part) ? "Ana" : "Alt.") : "";
+                p.AlternativeCount = catalog.Alternatives(part).Count;
+            }
             ShowPriceAge(p);
         }
 
         Warning = duplicates.Count > 0
-            ? $"Tekrar eden anahtar: {string.Join(", ", duplicates)}. BOM yalnızca ilk kaydı kullanır."
+            ? $"Birden çok ana kayıt: {string.Join(", ", duplicates)}. BOM yalnızca ilkini kullanır; alternatifler panelinden birini 'Ana yap'ın."
             : null;
         UpdateCount();
+        Alternatives.Refresh();        // kendi düzenlememizde de (ör. üretici değişti) panel tazelenir
     }
 
     private void ShowPriceAge(PartViewModel vm)
@@ -194,6 +227,7 @@ public sealed partial class PartsPageViewModel : PageViewModel,
             || p.Key.Contains(search, StringComparison.CurrentCultureIgnoreCase)
             || p.OzdisanCode.Contains(search, StringComparison.CurrentCultureIgnoreCase)
             || p.Manufacturer.Contains(search, StringComparison.CurrentCultureIgnoreCase)
+            || p.ManufacturerPartNumber.Contains(search, StringComparison.CurrentCultureIgnoreCase)
             || p.Description.Contains(search, StringComparison.CurrentCultureIgnoreCase));
 
     private void UpdateCount() =>

@@ -44,6 +44,19 @@ public sealed partial class BomLineViewModel : ObservableObject
     [ObservableProperty] private string _manufacturer = "";
     [ObservableProperty] private string _description = "";
 
+    /// <summary>Ürün düzeyinde onaylı alternatif (kalıcı). Değer ya da ayak izi elle değişirse temizlenir.</summary>
+    public Guid? SubstitutePartId { get; set; }
+
+    /// <summary>Satır, ana kayıt yerine onaylı bir alternatif kullanıyor.</summary>
+    [ObservableProperty] private bool _isSubstitute;
+
+    /// <summary>Ana kaydın kaç alternatifi var (0 ise alternatif seçilemez).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAlternatives))]
+    private int _alternativeCount;
+
+    public bool HasAlternatives => AlternativeCount > 0;
+
     /// <summary>Eşleşen parça kaydı (fiyatsız olsa bile); yoksa null.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanAddToParts), nameof(CanOpenPart))]
@@ -64,6 +77,7 @@ public sealed partial class BomLineViewModel : ObservableObject
         Footprint = Footprint.Trim(),
         QuantityPerBoard = QuantityPerBoard,
         Note = Note,
+        SubstitutePartId = SubstitutePartId,
     };
 
     public void Load(BomLine line)
@@ -77,6 +91,7 @@ public sealed partial class BomLineViewModel : ObservableObject
             Footprint = line.Footprint;
             QuantityPerBoard = line.QuantityPerBoard;
             Note = line.Note;
+            SubstitutePartId = line.SubstitutePartId;
         }
         finally
         {
@@ -89,6 +104,7 @@ public sealed partial class BomLineViewModel : ObservableObject
         PriceDateText = r.Part?.PriceDate is { } d ? $"Fiyat tarihi: {d.ToString("dd.MM.yyyy", TrFormat.Culture)}" : "";
         Package = r.Package;
         Status = r.Status;
+        IsSubstitute = r.IsSubstitute;
         StatusText = StatusName(r.Status);
         PartId = r.Part?.Id;
         PartCode = r.Part?.OzdisanCode ?? "";
@@ -117,10 +133,17 @@ public sealed partial class BomLineViewModel : ObservableObject
 
     partial void OnNumberChanged(string value) => RaiseEdited();
     partial void OnRefChanged(string value) => RaiseEdited();
-    partial void OnValueChanged(string value) => RaiseEdited();
-    partial void OnFootprintChanged(string value) => RaiseEdited();
+    partial void OnValueChanged(string value) => RaiseKeyEdited();
+    partial void OnFootprintChanged(string value) => RaiseKeyEdited();
     partial void OnQuantityPerBoardChanged(int value) => RaiseEdited();
     partial void OnNoteChanged(string value) => RaiseEdited();
+
+    /// <summary>Parça anahtarı değişti: eski parçanın alternatif onayı artık bu satıra ait değil.</summary>
+    private void RaiseKeyEdited()
+    {
+        if (!_isLoading) SubstitutePartId = null;
+        RaiseEdited();
+    }
 
     private void RaiseEdited()
     {

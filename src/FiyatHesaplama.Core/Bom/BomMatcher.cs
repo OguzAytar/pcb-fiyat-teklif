@@ -22,8 +22,16 @@ public sealed record BomLine
     public int QuantityPerBoard { get; init; }
 
     public string Note { get; init; } = "";
+
+    /// <summary>
+    /// Bu üründe kalıcı olarak onaylanmış alternatif parça (ör. MAX3485ESA+ yerine MAX3485ESA). Doluysa maliyet,
+    /// malzeme ihtiyacı ve stok bu parçayla hesaplanır. Parça silinmişse yok sayılır, ana parça kullanılır.
+    /// </summary>
+    public Guid? SubstitutePartId { get; init; }
 }
 
+/// <param name="Part">Satırda kullanılan parça: onaylı alternatif varsa o, yoksa ana kayıt.</param>
+/// <param name="IsSubstitute">Ana kayıt yerine onaylı bir alternatif kullanılıyor.</param>
 public sealed record BomLineResult(
     BomLine Line,
     string Package,
@@ -32,7 +40,8 @@ public sealed record BomLineResult(
     PartMatchType Status,
     PriceSelection? Price,
     decimal LineTotalExclVat,
-    decimal LineTotalInclVat);
+    decimal LineTotalInclVat,
+    bool IsSubstitute = false);
 
 /// <param name="PricedTotal">Fiyatlanan_toplam = Tam + Yaklaşık + Tahmini (BOM_malzeme, kart başına, KDV hariç).</param>
 /// <param name="UnpricedCount">"Yok" satır sayısı (uyarı).</param>
@@ -45,56 +54,166 @@ public sealed record BomSummary(
 
 public sealed record BomResult(IReadOnlyList<BomLineResult> Lines, BomSummary Summary);
 
-/// <summary>Parça kataloğu: anahtara göre arama (büyük/küçük harf duyarsız, Excel MATCH ile aynı).</summary>
+/// <summary>Bir BOM satırının hangi parçayı kullandığı.</summary>
+/// <param name="Primary">Değer + Kılıf anahtarının ana kaydı (eşleşme yoksa null).</param>
+/// <param name="Effective">Gerçekte kullanılan: teklif onayı, yoksa ürün onayı, yoksa ana kayıt.</param>
+public sealed record PartResolution(string Key, string Package, Part? Primary, Part? Effective)
+{
+    public bool IsSubstitute => Effective is not null && Effective.Id != Primary?.Id;
+}
+
+/// <summary>
+/// Parça kataloğu: anahtara göre arama (büyük/küçük harf duyarsız, Excel MATCH ile aynı) ve alternatifler.
+/// Aynı anahtarda birden çok kayıt olabilir (farklı marka); eşleştirme "ana" kayıtla yapılır.
+/// </summary>
 public sealed class PartCatalog
 {
     // Excel MATCH gibi büyük/küçük harf duyarsız: "10k|R_0805" = "10K|R_0805".
-    private readonly Dictionary<string, Part> _byKey = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Part> _primaryByKey = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, List<Part>> _byKey = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<Guid, Part> _byId = [];
+    private readonly Dictionary<Guid, HashSet<Guid>> _links = [];
+    private readonly Dictionary<Guid, int> _groupOf = [];             // parça → alternatif grubu (bağlı bileşen)
+    private readonly Dictionary<int, List<Part>> _groups = [];
     private readonly List<string> _duplicates = [];
 
     public PartCatalog(IEnumerable<Part> parts)
     {
         foreach (var part in parts)
         {
-            if (!_byKey.TryAdd(part.Key, part))
-                _duplicates.Add(part.Key);
+            if (!_byId.TryAdd(part.Id, part)) continue;
+            if (!_byKey.TryGetValue(part.Key, out var group)) _byKey[part.Key] = group = [];
+            group.Add(part);
+        }
+
+        foreach (var (key, group) in _byKey)
+        {
+            // Ana kayıt: ilk "ana" işaretli; hiçbiri işaretli değilse ilk kayıt. Birden çok ana = belirsiz, uyarılır.
+            var primaries = group.Where(p => p.IsPrimary).ToList();
+            _primaryByKey[key] = primaries.FirstOrDefault() ?? group[0];
+            if (primaries.Count > 1) _duplicates.Add(key);
+        }
+
+        foreach (var part in _byId.Values)
+            foreach (var other in part.LinkedAlternativeIds)
+                if (other != part.Id && _byId.ContainsKey(other))
+                {
+                    Link(part.Id, other);
+                    Link(other, part.Id);
+                }
+
+        BuildGroups();
+    }
+
+    /// <summary>Alternatif grupları: aynı anahtar ve elle bağlar üzerinden bağlı bileşenler (bir kez hesaplanır).</summary>
+    private void BuildGroups()
+    {
+        var next = 0;
+        foreach (var start in _byId.Values)
+        {
+            if (_groupOf.ContainsKey(start.Id)) continue;
+            var members = new List<Part>();
+            var queue = new Queue<Part>([start]);
+            _groupOf[start.Id] = next;
+            while (queue.TryDequeue(out var current))
+            {
+                members.Add(current);
+                var neighbours = _byKey[current.Key].Concat((_links.GetValueOrDefault(current.Id) ?? []).Select(id => _byId[id]));
+                foreach (var n in neighbours)
+                    if (_groupOf.TryAdd(n.Id, next)) queue.Enqueue(n);
+            }
+            _groups[next++] = members;
         }
     }
 
-    /// <summary>Aynı anahtarla birden çok kayıt; ilk kayıt kullanılır, arayüzde uyarı gösterilmeli.</summary>
+    private void Link(Guid a, Guid b)
+    {
+        if (!_links.TryGetValue(a, out var set)) _links[a] = set = [];
+        set.Add(b);
+    }
+
+    /// <summary>Aynı anahtarla birden çok "ana" kayıt; ilki kullanılır, arayüzde uyarı gösterilmeli.</summary>
     public IReadOnlyList<string> DuplicateKeys => _duplicates;
 
-    public Part? Find(string key) => _byKey.GetValueOrDefault(key);
+    /// <summary>Anahtarın ana kaydı.</summary>
+    public Part? Find(string key) => _primaryByKey.GetValueOrDefault(key);
 
-    /// <summary>Eşleştirmede kullanılan kayıtlar (anahtar tekrarında ilki).</summary>
-    public IEnumerable<Part> Parts => _byKey.Values;
+    public Part? FindById(Guid id) => _byId.GetValueOrDefault(id);
+
+    /// <summary>Tüm kayıtlar (alternatif markalar dahil).</summary>
+    public IEnumerable<Part> Parts => _byId.Values;
+
+    /// <summary>Kayıt kendi anahtarının ana kaydı mı?</summary>
+    public bool IsPrimaryOfKey(Part part) => Find(part.Key)?.Id == part.Id;
+
+    /// <summary>
+    /// Bir parçanın alternatifleri: aynı Değer + Kılıf'taki diğer kayıtlar ve elle bağlananlar, geçişli olarak
+    /// (A↔B ve B↔C ise A'nın alternatifi C'dir). Ana kayıtlar önce, sonra değer ve üreticiye göre.
+    /// </summary>
+    public IReadOnlyList<Part> Alternatives(Part part)
+    {
+        if (!_groupOf.TryGetValue(part.Id, out var group)) return [];
+        return _groups[group].Where(p => p.Id != part.Id)
+            .OrderByDescending(IsPrimaryOfKey)
+            .ThenBy(p => p.Value, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(p => p.Manufacturer, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>İki kayıt birbirinin alternatifi mi (aynı grupta)? Aynı kayıt için de doğru.</summary>
+    public bool AreAlternatives(Guid a, Guid b) =>
+        _groupOf.TryGetValue(a, out var ga) && _groupOf.TryGetValue(b, out var gb) && ga == gb;
+
+    /// <summary>
+    /// BOM satırının kullandığı parça. Öncelik: teklife özel onay (<paramref name="quoteSubstitutions"/>: ürünün
+    /// kullandığı parça → yerine geçen), sonra ürün onayı (<see cref="BomLine.SubstitutePartId"/>), sonra ana kayıt.
+    /// Onay yalnızca seçilen parça hâlâ ana kaydın alternatifiyse geçerlidir: bağ kaldırılırsa, BOM satırının değeri
+    /// değişirse ya da parça silinirse onay yok sayılır ve ana kayda dönülür (sessizce yanlış parça kullanılmaz).
+    /// </summary>
+    public PartResolution Resolve(BomLine line, IReadOnlyDictionary<Guid, Guid>? quoteSubstitutions = null)
+    {
+        var package = PartKey.PackageFromFootprint(line.Footprint);
+        var key = PartKey.Create(line.Value, package);
+        var primary = Find(key);
+
+        var effective = primary;
+        if (primary is not null && line.SubstitutePartId is { } id && AreAlternatives(primary.Id, id))
+            effective = _byId[id];
+        if (effective is not null && quoteSubstitutions is not null
+            && quoteSubstitutions.TryGetValue(effective.Id, out var quoteId) && AreAlternatives(effective.Id, quoteId))
+            effective = _byId[quoteId];
+
+        return new PartResolution(key, package, primary, effective);
+    }
 }
 
 /// <summary>BOM ↔ parça veritabanı eşleştirmesi ve BOM özetleri (prompt.md bölüm 7).</summary>
 public static class BomMatcher
 {
     /// <param name="boardQuantity">Ürün/satır adedi; yalnızca kademeli fiyat seçiminde kullanılır (bölüm 17).</param>
-    public static BomResult Match(IEnumerable<BomLine> lines, PartCatalog catalog, int boardQuantity, decimal vatRate)
+    /// <param name="quoteSubstitutions">Teklife özel alternatif onayları (yalnızca iç maliyet farkı için).</param>
+    public static BomResult Match(IEnumerable<BomLine> lines, PartCatalog catalog, int boardQuantity, decimal vatRate,
+        IReadOnlyDictionary<Guid, Guid>? quoteSubstitutions = null)
     {
         var results = new List<BomLineResult>();
         foreach (var line in lines)
         {
-            var package = PartKey.PackageFromFootprint(line.Footprint);
-            var key = PartKey.Create(line.Value, package);
-            var part = catalog.Find(key);
+            var resolved = catalog.Resolve(line, quoteSubstitutions);
+            var part = resolved.Effective;
 
             // Eşleşen kayıt bulunup fiyatı ve türü doluysa satırın türü kayıttakini alır; aksi hâlde "Yok".
             // Excel: IF(Q="", "Yok", IF(OR(INDEX(tür)="", INDEX(fiyat)=""), "Yok", INDEX(tür)))
             if (part is null || !part.HasPrice || part.MatchType == PartMatchType.None)
             {
-                results.Add(new BomLineResult(line, package, key, part, PartMatchType.None, null, 0m, 0m));
+                results.Add(new BomLineResult(line, resolved.Package, resolved.Key, part, PartMatchType.None, null, 0m, 0m,
+                    resolved.IsSubstitute));
                 continue;
             }
 
             var price = PartPricing.ForProduct(part, line.QuantityPerBoard, boardQuantity);
             var totalExcl = line.QuantityPerBoard * price.UnitPrice!.Value;  // Satır_toplamı_KDVhariç = Adet × Birim_fiyat
-            results.Add(new BomLineResult(line, package, key, part, part.MatchType, price,
-                totalExcl, totalExcl * (1 + vatRate)));                      // KDV dahil = × (1 + KDV)
+            results.Add(new BomLineResult(line, resolved.Package, resolved.Key, part, part.MatchType, price,
+                totalExcl, totalExcl * (1 + vatRate), resolved.IsSubstitute));   // KDV dahil = × (1 + KDV)
         }
 
         decimal SumOf(PartMatchType t) => results.Where(r => r.Status == t).Sum(r => r.LineTotalExclVat);
@@ -105,5 +224,25 @@ public static class BomMatcher
         var summary = new BomSummary(exact, approx, estimated, exact + approx + estimated,
             results.Count(r => r.Status == PartMatchType.None));
         return new BomResult(results, summary);
+    }
+}
+
+/// <summary>BOM yenilenirken (KiCad, yeni revizyon, Excel) ürün düzeyindeki alternatif onaylarını korur.</summary>
+public static class BomSubstitutes
+{
+    /// <summary>
+    /// Yeni satırlara, eski BOM'da aynı Değer + Kılıf anahtarlı satırın onaylı alternatifini taşır.
+    /// Yeni satırda zaten bir onay varsa ona dokunulmaz.
+    /// </summary>
+    public static IReadOnlyList<BomLine> CarryOver(IEnumerable<BomLine> oldLines, IEnumerable<BomLine> newLines)
+    {
+        static string KeyOf(BomLine l) => PartKey.Create(l.Value, PartKey.PackageFromFootprint(l.Footprint));
+        var chosen = oldLines
+            .Where(l => l.SubstitutePartId is not null)
+            .GroupBy(KeyOf, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().SubstitutePartId, StringComparer.OrdinalIgnoreCase);
+        return newLines
+            .Select(l => l.SubstitutePartId is null && chosen.TryGetValue(KeyOf(l), out var id) ? l with { SubstitutePartId = id } : l)
+            .ToList();
     }
 }

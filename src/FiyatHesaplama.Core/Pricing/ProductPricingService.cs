@@ -35,13 +35,14 @@ public static class ProductPricingService
         PartCatalog catalog,
         Assumptions assumptions,
         int? quantityOverride = null,
-        DiscountSetting? discountOverride = null)
+        DiscountSetting? discountOverride = null,
+        IReadOnlyDictionary<Guid, Guid>? quoteSubstitutions = null)
     {
         var quantity = quantityOverride ?? product.Inputs.Quantity;
 
         // Kademeli parça fiyatı adede bağlıdır (bölüm 17). Geçersiz adette en az 1 ile fiyatlanır;
         // adet hatası zaten aşağıda doğrulamada raporlanır.
-        var bom = BomMatcher.Match(product.Bom, catalog, Math.Max(1, quantity), assumptions.VatRate);
+        var bom = BomMatcher.Match(product.Bom, catalog, Math.Max(1, quantity), assumptions.VatRate, quoteSubstitutions);
 
         var issues = CostCalculator.Validate(product.Inputs, assumptions, quantityOverride);
         if (issues.Any(i => i.Severity == IssueSeverity.Error))

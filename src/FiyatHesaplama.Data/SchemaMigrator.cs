@@ -198,6 +198,32 @@ internal static class SchemaMigrator
         """
         ALTER TABLE products ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0;
         """,
+
+        // 7: Alternatif parçalar — marka/muadil kayıtları, elle bağlar, ürün ve teklif düzeyinde onaylar.
+        // part_alternatives'ta yabancı anahtar yok: parçalar INSERT OR REPLACE ile yazılır, CASCADE bağları silerdi.
+        """
+        ALTER TABLE parts ADD COLUMN mpn TEXT NOT NULL DEFAULT '';
+        ALTER TABLE parts ADD COLUMN tolerance TEXT NOT NULL DEFAULT '';
+        ALTER TABLE parts ADD COLUMN rating TEXT NOT NULL DEFAULT '';
+        ALTER TABLE parts ADD COLUMN is_primary INTEGER NOT NULL DEFAULT 1;
+
+        CREATE TABLE part_alternatives (
+            part_id         TEXT NOT NULL,
+            alternative_id  TEXT NOT NULL,
+            PRIMARY KEY (part_id, alternative_id)
+        );
+
+        ALTER TABLE bom_lines ADD COLUMN substitute_part_id TEXT NULL;
+
+        CREATE TABLE quote_line_substitutions (
+            quote_id            TEXT NOT NULL REFERENCES quotes(id) ON DELETE CASCADE,
+            line_id             TEXT NOT NULL,
+            part_id             TEXT NOT NULL,
+            substitute_part_id  TEXT NOT NULL,
+            PRIMARY KEY (line_id, part_id)
+        );
+        CREATE INDEX ix_quote_line_substitutions_quote ON quote_line_substitutions(quote_id);
+        """,
     ];
 
     public static int LatestVersion => Migrations.Length;

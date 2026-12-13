@@ -1,3 +1,4 @@
+using FiyatHesaplama.Core.Bom;
 using FiyatHesaplama.Core.Models;
 using FiyatHesaplama.Core.Pricing;
 
@@ -15,19 +16,27 @@ public static class WorkspaceMerge
     public static WorkspaceData PreserveIdentities(
         WorkspaceData existing, WorkspaceData imported, ISet<Guid> partsWithHistory, DateOnly today)
     {
-        // Parça: aynı anahtar (büyük/küçük harf duyarsız, katalogla aynı kural). Excel'de olmayan alanlar
-        // (kritik seviye, raf) mevcut kayıttan korunur.
-        var existingParts = existing.Parts
-            .GroupBy(p => p.Key, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        // Parça: aynı anahtarın ANA kaydı (büyük/küçük harf duyarsız, katalogla aynı kural). Excel'de olmayan alanlar
+        // (kritik seviye, raf, üretici parça no, tolerans, güç, alternatif bağları) mevcut kayıttan korunur.
+        var existingCatalog = new PartCatalog(existing.Parts);
         var parts = imported.Parts
-            .Select(p => existingParts.TryGetValue(p.Key, out var old)
-                ? PriceAge.Stamp(p with { Id = old.Id, CriticalLevel = old.CriticalLevel, Location = old.Location }, old, today)
+            .Select(p => existingCatalog.Find(p.Key) is { } old
+                ? PriceAge.Stamp(p with
+                {
+                    Id = old.Id, CriticalLevel = old.CriticalLevel, Location = old.Location,
+                    ManufacturerPartNumber = old.ManufacturerPartNumber, Tolerance = old.Tolerance, Rating = old.Rating,
+                    LinkedAlternativeIds = old.LinkedAlternativeIds,
+                }, old, today)
                 : PriceAge.Stamp(p, null, today))
             .ToList();
 
+        // Excel'de olmasalar da silinmeyenler: stok geçmişi olanlar, uygulamada eklenen alternatif markalar (ana
+        // olmayan kayıtlar), elle bağlanmış alternatifler ve bir üründe onaylı alternatif olarak kullanılanlar.
+        var linked = existing.Parts.SelectMany(p => p.LinkedAlternativeIds).ToHashSet();
+        var chosen = existing.Products.SelectMany(p => p.Bom).Select(l => l.SubstitutePartId).OfType<Guid>().ToHashSet();
         var keptIds = parts.Select(p => p.Id).ToHashSet();
-        parts.AddRange(existing.Parts.Where(p => partsWithHistory.Contains(p.Id) && !keptIds.Contains(p.Id)));
+        parts.AddRange(existing.Parts.Where(p => !keptIds.Contains(p.Id) && (partsWithHistory.Contains(p.Id)
+            || !existingCatalog.IsPrimaryOfKey(p) || p.LinkedAlternativeIds.Count > 0 || linked.Contains(p.Id) || chosen.Contains(p.Id))));
 
         // Ürün: aynı ad (boşluklar kırpılarak, büyük/küçük harf duyarsız).
         var existingProducts = existing.Products
@@ -35,7 +44,11 @@ public static class WorkspaceMerge
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.CurrentCultureIgnoreCase);
         var products = imported.Products
             .Select(p => existingProducts.TryGetValue(p.Name.Trim(), out var old)
-                ? p with { Id = old.Id, Revision = p.Revision.Length > 0 ? p.Revision : old.Revision, IsArchived = old.IsArchived }
+                ? p with
+                {
+                    Id = old.Id, Revision = p.Revision.Length > 0 ? p.Revision : old.Revision, IsArchived = old.IsArchived,
+                    Bom = BomSubstitutes.CarryOver(old.Bom, p.Bom),        // ürün düzeyi alternatif onayları korunur
+                }
                 : p)
             .ToList();
 

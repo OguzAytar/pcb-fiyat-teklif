@@ -37,6 +37,15 @@ public sealed partial class PartViewModel : ObservableObject
     [ObservableProperty] private string _ozdisanCode = "";
     [ObservableProperty] private string _manufacturer = "";
     [ObservableProperty] private string _description = "";
+    [ObservableProperty] private string _manufacturerPartNumber = "";
+    [ObservableProperty] private string _tolerance = "";
+    [ObservableProperty] private string _rating = "";
+
+    /// <summary>"Ana" / "Alt." — yalnızca aynı Değer + Kılıf'ta birden çok kayıt varsa dolu.</summary>
+    [ObservableProperty] private string _roleText = "";
+
+    /// <summary>Kaç alternatifi var (aynı anahtar + elle bağlı, geçişli).</summary>
+    [ObservableProperty] private int _alternativeCount;
     [ObservableProperty] private PartMatchType _matchType;
     [ObservableProperty] private string _note = "";
 
@@ -64,7 +73,7 @@ public sealed partial class PartViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsUnused))]
     private int _usageCount;
 
-    /// <summary>Aynı anahtar veritabanında birden çok kez var (yalnızca ilki eşleşir).</summary>
+    /// <summary>Aynı anahtarda birden çok "ana" kayıt var (belirsiz: yalnızca ilki eşleşir).</summary>
     [ObservableProperty]
     private bool _isDuplicateKey;
 
@@ -87,6 +96,9 @@ public sealed partial class PartViewModel : ObservableObject
             OzdisanCode = part.OzdisanCode;
             Manufacturer = part.Manufacturer;
             Description = part.Description;
+            ManufacturerPartNumber = part.ManufacturerPartNumber;
+            Tolerance = part.Tolerance;
+            Rating = part.Rating;
             MatchType = part.MatchType;
             Note = part.Note;
             UnitPrice.Show(part.UnitPrice);
@@ -116,6 +128,9 @@ public sealed partial class PartViewModel : ObservableObject
             OzdisanCode = OzdisanCode.Trim(),
             Manufacturer = Manufacturer.Trim(),
             Description = Description.Trim(),
+            ManufacturerPartNumber = ManufacturerPartNumber.Trim(),
+            Tolerance = Tolerance.Trim(),
+            Rating = Rating.Trim(),
             MatchType = MatchType,
             Note = Note,
             UnitPrice = UnitPrice.Value,
@@ -130,6 +145,9 @@ public sealed partial class PartViewModel : ObservableObject
     partial void OnOzdisanCodeChanged(string value) => RaiseChanged();
     partial void OnManufacturerChanged(string value) => RaiseChanged();
     partial void OnDescriptionChanged(string value) => RaiseChanged();
+    partial void OnManufacturerPartNumberChanged(string value) => RaiseChanged();
+    partial void OnToleranceChanged(string value) => RaiseChanged();
+    partial void OnRatingChanged(string value) => RaiseChanged();
     partial void OnMatchTypeChanged(PartMatchType value) => RaiseChanged();
     partial void OnNoteChanged(string value) => RaiseChanged();
 

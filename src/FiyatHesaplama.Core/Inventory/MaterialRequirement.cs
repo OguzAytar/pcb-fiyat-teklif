@@ -9,14 +9,15 @@ namespace FiyatHesaplama.Core.Inventory;
 /// İhtiyaç kaynağı: bir ürün × kart adedi. Teklif satırları da buna çevrilir (<see cref="Demand.FromQuote"/>).
 /// </summary>
 /// <param name="QuoteId">Kaynak bir teklif satırıysa teklifin kimliği (rezervasyonun çift sayılmaması için).</param>
-public sealed record Demand(Product Product, int Boards, Guid? QuoteId = null)
+/// <param name="Substitutions">Teklif satırının onaylı alternatifleri (<see cref="QuoteLine.Substitutions"/>).</param>
+public sealed record Demand(Product Product, int Boards, Guid? QuoteId = null, IReadOnlyDictionary<Guid, Guid>? Substitutions = null)
 {
     /// <summary>Teklifin satırları → ihtiyaçlar. Silinmiş ürünlü satırlar atlanır.</summary>
     public static IEnumerable<Demand> FromQuote(Quote quote, Func<Guid, Product?> findProduct) =>
         quote.Lines
             .Select(l => (Line: l, Product: findProduct(l.ProductId)))
             .Where(x => x.Product is not null && x.Line.Quantity > 0)
-            .Select(x => new Demand(x.Product!, x.Line.Quantity, quote.Id));
+            .Select(x => new Demand(x.Product!, x.Line.Quantity, quote.Id, x.Line.Substitutions));
 }
 
 /// <summary>Parça kaydıyla eşleşmeyen BOM satırı: ihtiyacı hesaplanamaz, ayrı listelenir.</summary>
@@ -90,7 +91,8 @@ public static class MaterialRequirementService
             foreach (var line in demand.Product.Bom)
             {
                 var quantity = line.QuantityPerBoard * demand.Boards;
-                var part = catalog.Find(PartKey.Create(line.Value, PartKey.PackageFromFootprint(line.Footprint)));
+                // Onaylı alternatif (teklif ya da ürün düzeyinde) varsa ihtiyaç ve stok o parçadan düşer.
+                var part = catalog.Resolve(line, demand.Substitutions).Effective;
                 if (part is null)
                 {
                     unmatched.Add(new UnmatchedBomLine(demand.Product.Name, line.Ref, line.Value, line.Footprint, quantity));

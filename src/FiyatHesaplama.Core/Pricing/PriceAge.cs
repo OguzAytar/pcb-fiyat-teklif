@@ -13,7 +13,7 @@ public static class PriceAge
     /// <summary>Ürünün BOM'unda fiyatı eski olan farklı parçalar.</summary>
     public static IReadOnlyList<Part> StaleParts(Product product, PartCatalog catalog, DateOnly today, int warningDays) =>
         product.Bom
-            .Select(l => catalog.Find(PartKey.Create(l.Value, PartKey.PackageFromFootprint(l.Footprint))))
+            .Select(l => catalog.Resolve(l).Effective)
             .OfType<Part>()
             .Where(p => IsStale(p, today, warningDays))
             .DistinctBy(p => p.Id)

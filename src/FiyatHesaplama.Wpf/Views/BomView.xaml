@@ -25,6 +25,65 @@
             <TextBlock Text="{Binding SummaryText}" FontWeight="SemiBold" />
         </Border>
 
+        <!-- Seçili satırın alternatifleri: ürün düzeyinde onay (kalıcı). Teklife özel seçim Teklifler ekranında. -->
+        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource InputBorder}" BorderThickness="0,1,0,0" Padding="0,8,0,0" Margin="0,8,0,0">
+            <DockPanel Height="190">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,4">
+                    <TextBlock Text="Alternatif parçalar" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding LineChoicesTitle}" Margin="10,0,0,0" Foreground="{StaticResource MutedForeground}" />
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Bottom" Text="{Binding LineChoicesHint}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                <DataGrid ItemsSource="{Binding LineChoices}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+                          GridLinesVisibility="Horizontal" CellStyle="{StaticResource SoftSelectionCell}">
+                    <DataGrid.RowStyle>
+                        <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                    <Setter Property="Background" Value="{StaticResource OkBackground}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </DataGrid.RowStyle>
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Rol" Binding="{Binding Role}" Width="75" />
+                        <DataGridTextColumn Header="Value" Binding="{Binding Value}" Width="130" />
+                        <DataGridTextColumn Header="Kılıf" Binding="{Binding Package}" Width="110" />
+                        <DataGridTextColumn Header="Üretici" Binding="{Binding Manufacturer}" Width="110" />
+                        <DataGridTextColumn Header="Üretici parça no" Binding="{Binding ManufacturerPartNumber}" Width="130" />
+                        <DataGridTextColumn Header="Tolerans" Binding="{Binding Tolerance}" Width="70" />
+                        <DataGridTextColumn Header="Güç / gerilim" Binding="{Binding Rating}" Width="95" />
+                        <DataGridTextColumn Header="Birim fiyat" Binding="{Binding PriceText}" Width="85" ElementStyle="{StaticResource MoneyCell}" />
+                        <DataGridTextColumn Header="Min. alım" Binding="{Binding MinimumOrderQuantity}" Width="70" ElementStyle="{StaticResource MoneyCell}" />
+                        <DataGridTextColumn Header="Kullanılabilir" Binding="{Binding AvailableText}" Width="85" ElementStyle="{StaticResource MoneyCell}" />
+                        <DataGridTemplateColumn Width="*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <TextBlock Text="✓ kullanılıyor" Margin="8,0" VerticalAlignment="Center"
+                                                   Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVisibility}}" />
+                                        <Button Content="Bu üründe kullan" Padding="8,0" Margin="4,1" HorizontalAlignment="Left"
+                                                Command="{Binding DataContext.UseChoiceCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}"
+                                                IsEnabled="{Binding IsCurrent, Converter={StaticResource InvertBool}}">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                    </Grid>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+        </Border>
+
         <DataGrid ItemsSource="{Binding VisibleLines}" SelectedItem="{Binding SelectedLine}"
                   AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
                   CanUserSortColumns="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal" FrozenColumnCount="4">
@@ -41,6 +100,34 @@
                             <Border Background="{Binding Status, Converter={StaticResource MatchTypeToBrush}}" Padding="6,2">
                                 <TextBlock Text="{Binding StatusText}" />
                             </Border>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="Alt." Width="62" IsReadOnly="True">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate DataType="{x:Type vm:BomLineViewModel}">
+                            <Grid Margin="4,0">
+                                <TextBlock Text="⇄ onaylı" Foreground="{StaticResource InputForeground}" FontWeight="SemiBold"
+                                           ToolTip="Bu satır ana kayıt yerine onaylı bir alternatif kullanıyor."
+                                           Visibility="{Binding IsSubstitute, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBlock Text="{Binding AlternativeCount, StringFormat='{}{0} alt.'}" Foreground="{StaticResource MutedForeground}"
+                                           ToolTip="Tanımlı alternatif sayısı. Satırı seçip alttaki tablodan değiştirebilirsiniz.">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding HasAlternatives}" Value="True" />
+                                                        <Condition Binding="{Binding IsSubstitute}" Value="False" />
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </MultiDataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>

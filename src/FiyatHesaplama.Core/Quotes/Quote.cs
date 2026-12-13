@@ -36,6 +36,16 @@ public sealed record QuoteLine
     /// Teklif toplamını ETKİLEMEZ; toplam her zaman satırın gerçek adediyle hesaplanır.
     /// </summary>
     public bool IncludeTierTable { get; init; }
+
+    /// <summary>
+    /// Bu teklife özel onaylı alternatif parçalar: ürünün kullandığı parça kimliği → yerine kullanılacak parça kimliği
+    /// (ör. stokta ESA+ yok, ESA var). Müşteri fiyatını DEĞİŞTİRMEZ; rezervasyon, malzeme ihtiyacı, satın alma ve
+    /// üretimde stok düşümü bunu kullanır. Maliyet farkı yalnızca iç bilgi olarak gösterilir.
+    /// </summary>
+    public IReadOnlyDictionary<Guid, Guid> Substitutions { get; init; } = NoSubstitutions;
+
+    /// <summary>Paylaşılan boş sözlük: kayıt eşitliği (record ==) onaysız satırlarda doğru çalışsın.</summary>
+    public static readonly IReadOnlyDictionary<Guid, Guid> NoSubstitutions = new Dictionary<Guid, Guid>();
 }
 
 /// <summary>Adet–fiyat tablosunun müşteriye giden satırı: bir adetteki birim fiyat (KDV dahil, iskontosuz).</summary>
@@ -116,4 +126,11 @@ public sealed record Quote
 
     /// <summary>Teklif düzenlenebilir mi (satır, adet, iskonto, müşteri)? Yalnızca taslakta.</summary>
     public bool IsEditable => Status == QuoteStatus.Draft;
+
+    /// <summary>
+    /// Teklife özel alternatif parça onayı değiştirilebilir mi? Fiyatı etkilemediği için gönderilmiş ve onaylı
+    /// tekliflerde de olur (stok eksikliği çoğu zaman onaydan sonra görülür). Üretilmiş teklifte stok düşülmüştür,
+    /// iptalde anlamı yoktur.
+    /// </summary>
+    public bool AllowsSubstitution => Status is QuoteStatus.Draft or QuoteStatus.Sent or QuoteStatus.Approved;
 }

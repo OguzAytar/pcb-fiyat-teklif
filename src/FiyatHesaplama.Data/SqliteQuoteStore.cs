@@ -19,6 +19,7 @@ public sealed class SqliteQuoteStore(SqliteDatabase database) : IQuoteStore
         using var c = database.Open();
         var lines = LoadLines(c);
         var tiers = LoadTiers(c);
+        var substitutions = LoadSubstitutions(c);
         var quotes = new List<Quote>();
 
         using var cmd = c.CreateCommand();
@@ -27,7 +28,9 @@ public sealed class SqliteQuoteStore(SqliteDatabase database) : IQuoteStore
         while (r.Read())
         {
             var id = ReadGuid(r, "id");
-            var quoteLines = lines.GetValueOrDefault(id) ?? [];
+            var quoteLines = (lines.GetValueOrDefault(id) ?? [])
+                .Select(l => substitutions.TryGetValue(l.Line.Id, out var subs) ? l with { Line = l.Line with { Substitutions = subs } } : l)
+                .ToList();
             quotes.Add(new Quote
             {
                 Id = id,
@@ -71,6 +74,7 @@ public sealed class SqliteQuoteStore(SqliteDatabase database) : IQuoteStore
 
         Exec(c, tx, "DELETE FROM quote_lines WHERE quote_id = $id", ("$id", q.Id.ToString()));
         Exec(c, tx, "DELETE FROM quote_tier_prices WHERE quote_id = $id", ("$id", q.Id.ToString()));
+        Exec(c, tx, "DELETE FROM quote_line_substitutions WHERE quote_id = $id", ("$id", q.Id.ToString()));
         for (var n = 0; n < q.Lines.Count; n++)
         {
             var l = q.Lines[n];
@@ -88,6 +92,12 @@ public sealed class SqliteQuoteStore(SqliteDatabase database) : IQuoteStore
                 ("$name", v?.ProductName), ("$cost", NullableDecimal(v?.UnitCost)),
                 ("$excl", NullableDecimal(v?.UnitPriceExclVat)), ("$incl", NullableDecimal(v?.UnitPriceInclVat)),
                 ("$disc", NullableDecimal(v?.DiscountedUnitPrice)), ("$tiers", l.IncludeTierTable ? 1 : 0));
+
+            foreach (var (partId, substituteId) in l.Substitutions)
+                Exec(c, tx,
+                    "INSERT INTO quote_line_substitutions (quote_id, line_id, part_id, substitute_part_id) VALUES ($quote, $line, $part, $sub)",
+                    ("$quote", q.Id.ToString()), ("$line", l.Id.ToString()), ("$part", partId.ToString()),
+                    ("$sub", substituteId.ToString()));
 
             foreach (var tier in s?.TiersOf(l.Id) ?? [])
                 Exec(c, tx,
@@ -160,6 +170,22 @@ public sealed class SqliteQuoteStore(SqliteDatabase database) : IQuoteStore
         var takenAt = DateTime.Parse(r.GetString(ordinal), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
         var lineTiers = lines.Where(l => tiers.ContainsKey(l.Line.Id)).ToDictionary(l => l.Line.Id, l => tiers[l.Line.Id]);
         return new QuoteSnapshot(takenAt, assumptions, values, lineTiers);
+    }
+
+    /// <summary>Teklif satırlarının onaylı alternatifleri: satır kimliği → (parça → yerine geçen).</summary>
+    private static Dictionary<Guid, IReadOnlyDictionary<Guid, Guid>> LoadSubstitutions(SqliteConnection c)
+    {
+        var result = new Dictionary<Guid, Dictionary<Guid, Guid>>();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT line_id, part_id, substitute_part_id FROM quote_line_substitutions";
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            var lineId = ReadGuid(r, "line_id");
+            if (!result.TryGetValue(lineId, out var map)) result[lineId] = map = [];
+            map[ReadGuid(r, "part_id")] = ReadGuid(r, "substitute_part_id");
+        }
+        return result.ToDictionary(p => p.Key, p => (IReadOnlyDictionary<Guid, Guid>)p.Value);
     }
 
     /// <summary>Donmuş kademe fiyatları, satır kimliğine göre (adet sırasıyla).</summary>

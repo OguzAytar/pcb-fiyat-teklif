@@ -126,7 +126,7 @@
                 <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" Text="Teklifte henüz satır yok."
                            Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}" />
 
-                <DataGrid ItemsSource="{Binding Lines}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                <DataGrid ItemsSource="{Binding Lines}" SelectedItem="{Binding SelectedLine}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
                           CanUserSortColumns="False" HeadersVisibility="Column" SelectionUnit="FullRow" GridLinesVisibility="Horizontal" CellStyle="{StaticResource SoftSelectionCell}"
                           Visibility="{Binding IsEmpty, Converter={StaticResource EmptyToCollapsed}, ConverterParameter=Invert}">
                     <DataGrid.Columns>
@@ -218,6 +218,54 @@
                 <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
                            Visibility="{Binding IsEmpty, Converter={StaticResource EmptyToCollapsed}, ConverterParameter=Invert}"
                            Text="İskonto, iskontolu birim fiyat ve satır toplamı KDV dahildir; maliyetler KDV hariçtir. Satır iskontosunda hangi alana yazarsanız o sabitlenir." />
+
+                <!-- Teklife özel alternatif parçalar (seçili satırın ürünü). Müşteri fiyatını değiştirmez. -->
+                <Expander Margin="0,10,0,0" IsExpanded="False" AutomationProperties.Name="Alternatif parçalar (bu teklif)"
+                          Visibility="{Binding IsEmpty, Converter={StaticResource EmptyToCollapsed}, ConverterParameter=Invert}">
+                    <Expander.Header>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Alternatif parçalar (bu teklif)" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding SubstitutionTitle}" Margin="10,0,0,0" Foreground="{StaticResource MutedForeground}" />
+                        </StackPanel>
+                    </Expander.Header>
+                    <StackPanel Margin="0,6,0,0">
+                        <DataGrid ItemsSource="{Binding SubstitutionRows}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                                  CanUserSortColumns="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal" CellStyle="{StaticResource SoftSelectionCell}"
+                                  MaxHeight="260"
+                                  Visibility="{Binding HasItems, RelativeSource={RelativeSource Self}, Converter={StaticResource BoolToVisibility}}">
+                            <DataGrid.RowStyle>
+                                <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsShort}" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource ErrorBackground}" />
+                                            <Setter Property="ToolTip" Value="Kullanılan parçanın kullanılabilir stoğu bu teklifin ihtiyacına yetmiyor." />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsSubstituted}" Value="True">
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGrid.RowStyle>
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Referanslar" Binding="{Binding Refs}" Width="150" IsReadOnly="True" />
+                                <DataGridTextColumn Header="Üründeki parça" Binding="{Binding BaseTitle}" Width="190" IsReadOnly="True" />
+                                <DataGridTextColumn Header="Gereken" Binding="{Binding Needed}" Width="70" IsReadOnly="True" ElementStyle="{StaticResource MoneyCell}" />
+                                <DataGridTemplateColumn Header="Bu teklifte kullanılacak" Width="*" MinWidth="380">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected, UpdateSourceTrigger=PropertyChanged}"
+                                                      DisplayMemberPath="OptionText" Margin="2,1"
+                                                      IsEnabled="{Binding DataContext.CanSubstitute, RelativeSource={RelativeSource AncestorType=DataGrid}}" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Text="{Binding SubstitutionCostText}" Foreground="{StaticResource InputForeground}" Margin="0,4,0,0"
+                                   Visibility="{Binding SubstitutionCostText, Converter={StaticResource EmptyToCollapsed}}" />
+                        <TextBlock Text="{Binding SubstitutionHint}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Expander>
 
                 <!-- Sepet iskontosu ve toplamlar -->
                 <WrapPanel Margin="0,8,0,0">
