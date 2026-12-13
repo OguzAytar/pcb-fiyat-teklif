@@ -16,6 +16,18 @@ public enum PartMatchType
     None,
 }
 
+public static class PartMatchTypes
+{
+    /// <summary>Arayüz ve raporlarda görünen Türkçe ad (Excel'deki "Eşleşme" sütunu).</summary>
+    public static string DisplayName(this PartMatchType status) => status switch
+    {
+        PartMatchType.Exact => "Tam",
+        PartMatchType.Approximate => "Yaklaşık",
+        PartMatchType.Estimated => "Tahmini",
+        _ => "Yok",
+    };
+}
+
 /// <param name="MinQuantity">Bu kademenin geçerli olduğu en az adet (ör. 10 → "10+").</param>
 /// <param name="UnitPrice">TRY, KDV hariç.</param>
 public sealed record PriceBreak(int MinQuantity, decimal UnitPrice);

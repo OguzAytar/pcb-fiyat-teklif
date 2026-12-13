@@ -189,7 +189,7 @@ public class Stage5ViewModelTests
         var inventory = new InventoryBook(new InMemoryStockStore(), new ImmediatePersistence());
         var quotes = new QuoteBook(new InMemoryQuoteStore(), new ImmediatePersistence(), workspace, inventory, Clock);
         var dialogs = new FakeDialogs();
-        var page = new BackupsPageViewModel(backups, workspace, inventory, quotes, new ImmediatePersistence(), dialogs, new NoShell());
+        var page = new BackupsPageViewModel(backups, workspace, inventory, quotes, new ImmediatePersistence(), dialogs, new RecordingShell());
 
         page.RunStartupBackup();
         Assert.StartsWith("Açılış yedeği alındı", page.Status);
@@ -210,10 +210,5 @@ public class Stage5ViewModelTests
     {
         public string? OpenFile(string title, string filter) => null;
         public string? SaveFile(string title, string filter, string defaultFileName) => null;
-    }
-
-    private sealed class NoShell : ISystemShell
-    {
-        public void OpenFolder(string path) { }
     }
 }

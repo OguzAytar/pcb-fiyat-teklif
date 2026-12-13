@@ -22,6 +22,9 @@ public sealed record QuoteLinePricing(
 {
     public bool IsPriced => Values is not null;
 
+    /// <summary>"Kademeli fiyat ekle" işaretliyse adet–fiyat tablosu (bölüm 15); değilse boş. Toplamlara girmez.</summary>
+    public IReadOnlyList<TierPrice> Tiers { get; init; } = [];
+
     /// <summary>
     /// Satır adedi ürünün kendi adedinden farklı mı? Farklıysa birim fiyat değişmiştir
     /// (PCB sabit gideri ve kargolar satır adedine bölünür), arayüz bunu bilgi olarak gösterir.
@@ -114,8 +117,19 @@ public static class QuotePricingService
 
         return new QuoteLinePricing(
             line, values, pricing.Margin, null, pricing.Bom.Summary.UnpricedCount,
-            product.Inputs.Quantity, ownPrice);
+            product.Inputs.Quantity, ownPrice)
+        {
+            Tiers = line.IncludeTierTable ? TierPrices(product, catalog, assumptions, line.Quantity) : [],
+        };
     }
+
+    /// <summary>
+    /// Kademe fiyatları: ayarlardaki kademeler + satırın kendi adedi. Ürün tablosuyla aynı yol
+    /// (<see cref="QuantityPriceTable"/>, adet override), formül kopyalanmaz.
+    /// </summary>
+    public static IReadOnlyList<TierPrice> TierPrices(Product product, PartCatalog catalog, Assumptions assumptions, int lineQuantity) =>
+        QuantityPriceTable.Build(product, catalog, assumptions, [.. assumptions.QuantityTiers.Values, lineQuantity])
+            .Select(r => new TierPrice(r.Quantity, r.PriceInclVat)).ToList();
 
     private static QuoteLinePricing PriceFrozen(QuoteLine line, QuoteSnapshot snapshot)
     {
@@ -123,7 +137,10 @@ public static class QuotePricingService
             return new QuoteLinePricing(line, null, null, "Bu satırın dondurulmuş fiyatı yok.");
 
         var margin = MarginAnalysis.Analyze(values.UnitCost, values.DiscountedUnitPrice, values.Quantity, snapshot.Assumptions);
-        return new QuoteLinePricing(line, values, margin, null);
+        return new QuoteLinePricing(line, values, margin, null)
+        {
+            Tiers = line.IncludeTierTable ? snapshot.TiersOf(line.Id) : [],
+        };
     }
 
     /// <summary>
@@ -179,6 +196,8 @@ public static class QuotePricingService
             throw new InvalidOperationException(
                 "Hesaplanamayan satırlar var, fiyatlar dondurulamaz: " + string.Join(" ", failed.Select(f => f.Error)));
 
-        return new QuoteSnapshot(now, assumptions, lines.ToDictionary(l => l.Line.Id, l => l.Values!));
+        return new QuoteSnapshot(now, assumptions,
+            lines.ToDictionary(l => l.Line.Id, l => l.Values!),
+            lines.Where(l => l.Tiers.Count > 0).ToDictionary(l => l.Line.Id, l => l.Tiers));
     }
 }

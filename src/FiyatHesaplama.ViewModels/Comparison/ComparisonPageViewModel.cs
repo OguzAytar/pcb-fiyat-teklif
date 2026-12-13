@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using FiyatHesaplama.Core.Pricing;
 using FiyatHesaplama.ViewModels.Infrastructure;
 using FiyatHesaplama.ViewModels.Presentation;
@@ -20,9 +21,11 @@ public sealed record ComparisonRow(
 public sealed partial class ComparisonPageViewModel : PageViewModel
 {
     private readonly Workspace _workspace;
+    private readonly DocumentExports? _exports;
 
-    public ComparisonPageViewModel(Workspace workspace) : base("Karşılaştırma")
+    public ComparisonPageViewModel(Workspace workspace, DocumentExports? exports = null) : base("Karşılaştırma")
     {
+        _exports = exports;
         _workspace = workspace;
         _workspace.Changed += (_, _) => Rebuild();
         Rebuild();
@@ -37,9 +40,29 @@ public sealed partial class ComparisonPageViewModel : PageViewModel
 
     public const string TotalColumnTitle = "Tüm ürünler toplamı";
 
+    // ------------------------------------------------------------ dışa aktarma (bölüm 3, 9): tüm ürünler
+
+    private bool CanExport() => _exports is not null && Columns.Count > 0;
+
+    /// <summary>Karşılaştırma tablosu + her ürünün BOM'u, tek Excel kitabında.</summary>
+    [RelayCommand(CanExecute = nameof(CanExport))]
+    private void ExportExcel() => _exports!.ProductsExcel(AllPricings(), "Tüm ürünler");
+
+    /// <summary>Tüm ürünlerin fiyat özeti PDF'i.</summary>
+    [RelayCommand(CanExecute = nameof(CanExport))]
+    private void ExportPdf() => _exports!.ProductsPdf(AllPricings(), "Tüm ürünler");
+
+    private List<ProductPricing> AllPricings() => _workspace.Products.Select(p => _workspace.Price(p)).ToList();
+
+    partial void OnColumnsChanged(IReadOnlyList<string> value)
+    {
+        ExportExcelCommand.NotifyCanExecuteChanged();
+        ExportPdfCommand.NotifyCanExecuteChanged();
+    }
+
     private void Rebuild()
     {
-        var pricings = _workspace.Products.Select(p => _workspace.Price(p)).ToList();
+        var pricings = AllPricings();
         Rows = BuildRows(pricings);
         Columns = pricings.Select(p => p.Product.Name).ToList();   // en son: View sütunları kurarken satırlar hazır olsun
     }

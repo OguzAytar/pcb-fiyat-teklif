@@ -23,6 +23,7 @@
     <c:QuoteStatusToBrushConverter x:Key="QuoteStatusToBrush" />
     <c:EmptyToCollapsedConverter x:Key="EmptyToCollapsed" />
     <c:BomChangeToBrushConverter x:Key="BomChangeToBrush" />
+    <c:InvertBoolConverter x:Key="InvertBool" />
     <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
 
     <!-- Sayısal giriş kutusu: DataContext bir NumericInput olmalı. -->

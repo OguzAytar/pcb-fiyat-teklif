@@ -18,6 +18,7 @@ public sealed class SqliteQuoteStore(SqliteDatabase database) : IQuoteStore
     {
         using var c = database.Open();
         var lines = LoadLines(c);
+        var tiers = LoadTiers(c);
         var quotes = new List<Quote>();
 
         using var cmd = c.CreateCommand();
@@ -39,7 +40,7 @@ public sealed class SqliteQuoteStore(SqliteDatabase database) : IQuoteStore
                 BasketDiscount = new DiscountSetting(
                     ReadEnum<DiscountMode>(r, "basket_discount_mode"), ReadDecimal(r, "basket_discount_value")),
                 Lines = quoteLines.Select(l => l.Line).ToList(),
-                Snapshot = ReadSnapshot(r, quoteLines),
+                Snapshot = ReadSnapshot(r, quoteLines, tiers),
             });
         }
         return quotes;
@@ -69,6 +70,7 @@ public sealed class SqliteQuoteStore(SqliteDatabase database) : IQuoteStore
             ("$fee", NullableDecimal(a?.MaterialShippingFee)), ("$minMargin", NullableDecimal(a?.MinimumMarginWarning)));
 
         Exec(c, tx, "DELETE FROM quote_lines WHERE quote_id = $id", ("$id", q.Id.ToString()));
+        Exec(c, tx, "DELETE FROM quote_tier_prices WHERE quote_id = $id", ("$id", q.Id.ToString()));
         for (var n = 0; n < q.Lines.Count; n++)
         {
             var l = q.Lines[n];
@@ -77,15 +79,21 @@ public sealed class SqliteQuoteStore(SqliteDatabase database) : IQuoteStore
                 """
                 INSERT INTO quote_lines (id, quote_id, sort_order, product_id, quantity, discount_mode, discount_value,
                     note, snap_product_name, snap_unit_cost, snap_unit_price_excl_vat, snap_unit_price_incl_vat,
-                    snap_discounted_price)
-                VALUES ($id, $quote, $sort, $product, $qty, $dMode, $dValue, $note, $name, $cost, $excl, $incl, $disc)
+                    snap_discounted_price, include_tiers)
+                VALUES ($id, $quote, $sort, $product, $qty, $dMode, $dValue, $note, $name, $cost, $excl, $incl, $disc, $tiers)
                 """,
                 ("$id", l.Id.ToString()), ("$quote", q.Id.ToString()), ("$sort", n),
                 ("$product", l.ProductId.ToString()), ("$qty", l.Quantity),
                 ("$dMode", l.Discount.Mode.ToString()), ("$dValue", Decimal(l.Discount.Value)), ("$note", l.Note),
                 ("$name", v?.ProductName), ("$cost", NullableDecimal(v?.UnitCost)),
                 ("$excl", NullableDecimal(v?.UnitPriceExclVat)), ("$incl", NullableDecimal(v?.UnitPriceInclVat)),
-                ("$disc", NullableDecimal(v?.DiscountedUnitPrice)));
+                ("$disc", NullableDecimal(v?.DiscountedUnitPrice)), ("$tiers", l.IncludeTierTable ? 1 : 0));
+
+            foreach (var tier in s?.TiersOf(l.Id) ?? [])
+                Exec(c, tx,
+                    "INSERT INTO quote_tier_prices (quote_id, line_id, quantity, unit_price_incl_vat) VALUES ($quote, $line, $qty, $price)",
+                    ("$quote", q.Id.ToString()), ("$line", l.Id.ToString()), ("$qty", tier.Quantity),
+                    ("$price", Decimal(tier.UnitPriceInclVat)));
         }
     });
 
@@ -114,6 +122,7 @@ public sealed class SqliteQuoteStore(SqliteDatabase database) : IQuoteStore
                 Quantity = ReadInt(r, "quantity"),
                 Discount = new DiscountSetting(ReadEnum<DiscountMode>(r, "discount_mode"), ReadDecimal(r, "discount_value")),
                 Note = ReadString(r, "note"),
+                IncludeTierTable = ReadInt(r, "include_tiers") != 0,
             };
 
             QuoteLineValues? values = null;
@@ -130,7 +139,8 @@ public sealed class SqliteQuoteStore(SqliteDatabase database) : IQuoteStore
         return result;
     }
 
-    private static QuoteSnapshot? ReadSnapshot(SqliteDataReader r, List<StoredLine> lines)
+    private static QuoteSnapshot? ReadSnapshot(
+        SqliteDataReader r, List<StoredLine> lines, Dictionary<Guid, IReadOnlyList<TierPrice>> tiers)
     {
         var ordinal = r.GetOrdinal("snapshot_at");
         if (r.IsDBNull(ordinal)) return null;
@@ -148,7 +158,24 @@ public sealed class SqliteQuoteStore(SqliteDatabase database) : IQuoteStore
 
         var values = lines.Where(l => l.Values is not null).ToDictionary(l => l.Line.Id, l => l.Values!);
         var takenAt = DateTime.Parse(r.GetString(ordinal), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
-        return new QuoteSnapshot(takenAt, assumptions, values);
+        var lineTiers = lines.Where(l => tiers.ContainsKey(l.Line.Id)).ToDictionary(l => l.Line.Id, l => tiers[l.Line.Id]);
+        return new QuoteSnapshot(takenAt, assumptions, values, lineTiers);
+    }
+
+    /// <summary>Donmuş kademe fiyatları, satır kimliğine göre (adet sırasıyla).</summary>
+    private static Dictionary<Guid, IReadOnlyList<TierPrice>> LoadTiers(SqliteConnection c)
+    {
+        var result = new Dictionary<Guid, List<TierPrice>>();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT line_id, quantity, unit_price_incl_vat FROM quote_tier_prices ORDER BY line_id, quantity";
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            var lineId = ReadGuid(r, "line_id");
+            if (!result.TryGetValue(lineId, out var list)) result[lineId] = list = [];
+            list.Add(new TierPrice(ReadInt(r, "quantity"), ReadDecimal(r, "unit_price_incl_vat")));
+        }
+        return result.ToDictionary(p => p.Key, p => (IReadOnlyList<TierPrice>)p.Value);
     }
 
     private static DateOnly? ReadDate(SqliteDataReader r, string column)

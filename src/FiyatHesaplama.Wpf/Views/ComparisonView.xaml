@@ -2,8 +2,16 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <DockPanel Margin="12">
-        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="0,0,0,8"
-                   Text="Tüm ürünler, kendi sipariş adetleriyle yan yana. Son sütun yalnızca sipariş toplamlarını toplar." />
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="Excel raporu…" Command="{Binding ExportExcelCommand}" Style="{StaticResource ToolbarButton}"
+                        ToolTip="Bu tablo ve her ürünün BOM'u, tek Excel dosyasında (iç kullanım, maliyet içerir)." />
+                <Button Content="PDF fiyat özeti…" Command="{Binding ExportPdfCommand}" Style="{StaticResource ToolbarButton}"
+                        ToolTip="Tüm ürünler: adet, birim fiyat, iskontolu fiyat, toplam. Maliyet görünmez." />
+            </StackPanel>
+            <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center"
+                       Text="Tüm ürünler, kendi sipariş adetleriyle yan yana. Son sütun yalnızca sipariş toplamlarını toplar." />
+        </DockPanel>
         <!-- Sütunlar ürünlere göre değiştiği için code-behind'da kurulur (ComparisonView.xaml.cs). -->
         <DataGrid x:Name="Grid" ItemsSource="{Binding Rows}" AutoGenerateColumns="False" IsReadOnly="True"
                   HeadersVisibility="Column" CanUserSortColumns="False" CanUserReorderColumns="False"

@@ -37,10 +37,13 @@ public sealed partial class QuotesPageViewModel : PageViewModel
     private readonly QuoteBook _book;
     private readonly Workspace _workspace;
     private readonly IDialogService _dialogs;
+    private readonly DocumentExports? _exports;
     private bool _suppressRebuild;
 
-    public QuotesPageViewModel(QuoteBook book, Workspace workspace, IDialogService dialogs) : base("Teklifler")
+    public QuotesPageViewModel(QuoteBook book, Workspace workspace, IDialogService dialogs, DocumentExports? exports = null)
+        : base("Teklifler")
     {
+        _exports = exports;
         _book = book;
         _workspace = workspace;
         _dialogs = dialogs;
@@ -92,7 +95,7 @@ public sealed partial class QuotesPageViewModel : PageViewModel
         Editor?.Dispose();
         Editor = value is null || _book.Find(value.Id) is null
             ? null
-            : new QuoteEditorViewModel(value.Id, _book, _workspace, _dialogs);
+            : new QuoteEditorViewModel(value.Id, _book, _workspace, _dialogs, _exports);
     }
 
     [RelayCommand]

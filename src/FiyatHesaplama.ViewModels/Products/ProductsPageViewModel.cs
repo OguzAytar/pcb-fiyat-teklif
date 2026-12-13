@@ -1,3 +1,4 @@
+using FiyatHesaplama.Core.Pricing;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -26,10 +27,13 @@ public sealed partial class ProductsPageViewModel : PageViewModel
     private readonly Workspace _workspace;
     private readonly ProductSelection _selection;
     private readonly IDialogService _dialogs;
+    private readonly DocumentExports? _exports;
 
-    public ProductsPageViewModel(Workspace workspace, ProductSelection selection, IDialogService dialogs)
+    public ProductsPageViewModel(Workspace workspace, ProductSelection selection, IDialogService dialogs,
+        DocumentExports? exports = null)
         : base("Ürünler ve Hesap")
     {
+        _exports = exports;
         _workspace = workspace;
         _selection = selection;
         _dialogs = dialogs;
@@ -42,7 +46,7 @@ public sealed partial class ProductsPageViewModel : PageViewModel
     public ObservableCollection<ProductListItem> Products { get; } = [];
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(DuplicateCommand), nameof(DeleteCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DuplicateCommand), nameof(DeleteCommand), nameof(ExportExcelCommand), nameof(ExportPdfCommand))]
     private ProductListItem? _selectedProduct;
 
     [ObservableProperty]
@@ -84,6 +88,21 @@ public sealed partial class ProductsPageViewModel : PageViewModel
     }
 
     private bool HasSelection() => SelectedProduct is not null;
+
+    // ------------------------------------------------------------ dışa aktarma (bölüm 9): seçili ürün
+
+    private bool CanExport() => _exports is not null && SelectedProduct is not null;
+
+    [RelayCommand(CanExecute = nameof(CanExport))]
+    private void ExportExcel() => WithSelected(p => _exports!.ProductsExcel([p], p.Product.Name));
+
+    [RelayCommand(CanExecute = nameof(CanExport))]
+    private void ExportPdf() => WithSelected(p => _exports!.ProductsPdf([p], p.Product.Name));
+
+    private void WithSelected(Action<ProductPricing> export)
+    {
+        if (SelectedProduct is { } item && _workspace.FindProduct(item.Id) is { } product) export(_workspace.Price(product));
+    }
 
     private void Select(Guid id) => SelectedProduct = Products.FirstOrDefault(p => p.Id == id);
 

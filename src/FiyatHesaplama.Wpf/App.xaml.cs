@@ -8,6 +8,7 @@ using FiyatHesaplama.Core.Abstractions;
 using FiyatHesaplama.Core.Formatting;
 using FiyatHesaplama.Data;
 using FiyatHesaplama.Interop.Excel;
+using FiyatHesaplama.Interop.Pdf;
 using FiyatHesaplama.Interop.Rates;
 using FiyatHesaplama.ViewModels.Backups;
 using FiyatHesaplama.ViewModels;
@@ -101,6 +102,8 @@ public partial class App : Application
         services.AddSingleton<IStockStore, SqliteStockStore>();
         services.AddSingleton<IStockCountReader, ClosedXmlStockCountReader>();
         services.AddSingleton<IRequirementExporter, ClosedXmlRequirementExporter>();
+        services.AddSingleton<IQuotePdfWriter, QuestPdfQuoteWriter>();
+        services.AddSingleton<IReportWorkbookWriter, ClosedXmlReportWriter>();
         services.AddSingleton<IWorkbookImporter, ClosedXmlWorkbookImporter>();
         services.AddSingleton<IExchangeRateStore, SqliteExchangeRateStore>();
         services.AddSingleton<IBackupService>(sp =>
@@ -115,6 +118,7 @@ public partial class App : Application
         services.AddSingleton<InventoryBook>();
         services.AddSingleton<QuoteBook>();
         services.AddSingleton<MaterialPlanner>();
+        services.AddSingleton<DocumentExports>();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ProductSelection>();
         services.AddSingleton<IMessenger>(WeakReferenceMessenger.Default);

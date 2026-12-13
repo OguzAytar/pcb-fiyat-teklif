@@ -92,6 +92,9 @@ public sealed class Workspace(IWorkspaceStore store, IPersistenceScheduler persi
 
     public DateOnly Today => DateOnly.FromDateTime(_clock.GetLocalNow().Date);
 
+    /// <summary>Şu an (yerel saat; rapor tarihi gibi).</summary>
+    public DateTime Now => _clock.GetLocalNow().DateTime;
+
     public bool IsPriceStale(Part part) => PriceAge.IsStale(part, Today, Assumptions.PriceAgeWarningDays);
 
     /// <summary>Ürünün BOM'unda fiyatı eşikten eski parçalar.</summary>

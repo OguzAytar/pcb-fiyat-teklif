@@ -98,6 +98,20 @@ public sealed partial class AssumptionsPageViewModel : PageViewModel
     [ObservableProperty] private string _quantityTiersText = "";
     [ObservableProperty] private string? _quantityTiersError;
 
+    // ------------------------------------------------------------ teklif belgesi (bölüm 11): satıcı bilgileri
+
+    [ObservableProperty] private string _companyName = "";
+    [ObservableProperty] private string _companyAddress = "";
+    [ObservableProperty] private string _companyContact = "";
+    [ObservableProperty] private string _companyTaxInfo = "";
+    [ObservableProperty] private string _quoteFooter = "";
+
+    partial void OnCompanyNameChanged(string value) => Save();
+    partial void OnCompanyAddressChanged(string value) => Save();
+    partial void OnCompanyContactChanged(string value) => Save();
+    partial void OnCompanyTaxInfoChanged(string value) => Save();
+    partial void OnQuoteFooterChanged(string value) => Save();
+
     public ObservableCollection<RateHistoryRow> RateHistory { get; } = [];
 
     partial void OnSelectedMarginMethodChanged(MarginMethodOption? value) => Save();
@@ -173,6 +187,11 @@ public sealed partial class AssumptionsPageViewModel : PageViewModel
             SelectedRateKind = RateKinds.First(k => k.Kind == a.RateKind);
             ShowQuantityTable = a.ShowQuantityTable;
             QuantityTiersText = a.QuantityTiers.ToString();
+            CompanyName = a.Company.Name;
+            CompanyAddress = a.Company.Address;
+            CompanyContact = a.Company.Contact;
+            CompanyTaxInfo = a.Company.TaxInfo;
+            QuoteFooter = a.Company.QuoteFooter;
             QuantityTiersError = null;
             RefreshRateDate();
         }
@@ -235,6 +254,8 @@ public sealed partial class AssumptionsPageViewModel : PageViewModel
             BackupKeepCount = I(nameof(CoreAssumptions.BackupKeepCount), 1),
             ShowQuantityTable = ShowQuantityTable,
             QuantityTiers = tiers,
+            Company = new CompanyProfile(CompanyName.Trim(), CompanyAddress.Trim(), CompanyContact.Trim(),
+                CompanyTaxInfo.Trim(), QuoteFooter.Trim()),
         };
 
         // Kur ≤ 0 tüm hesapları durdurur: kaydetmeden alanı işaretle (bölüm 9).

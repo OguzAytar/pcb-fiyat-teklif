@@ -77,6 +77,10 @@
                             Visibility="{Binding NextStepText, Converter={StaticResource EmptyToCollapsed}}" />
                     <Button Content="İptal et" Command="{Binding CancelQuoteCommand}" Padding="12,4"
                             Visibility="{Binding CanCancel, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Content="PDF (müşteri)…" Command="{Binding ExportPdfCommand}" Margin="24,0,6,0" Padding="12,4"
+                            ToolTip="Müşteriye gidecek teklif PDF'i. Maliyet ve kâr görünmez." />
+                    <Button Content="Excel (iç)…" Command="{Binding ExportExcelCommand}" Padding="12,4"
+                            ToolTip="İç kullanım: maliyet, kâr ve marj sütunlarıyla." />
                 </StackPanel>
 
                 <Border Style="{StaticResource InfoBanner}" DataContext="{Binding FrozenInfo}">
@@ -179,6 +183,16 @@
                                 <DataTemplate DataType="{x:Type vm:QuoteLineViewModel}">
                                     <TextBlock Text="{Binding EffectiveMarginText}" FontWeight="SemiBold" Margin="4,0" VerticalAlignment="Center"
                                                Foreground="{Binding MarginLevel, Converter={StaticResource MarginLevelToBrush}}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="Kademeli" Width="84">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate DataType="{x:Type vm:QuoteLineViewModel}">
+                                    <CheckBox IsChecked="{Binding IncludeTierTable, UpdateSourceTrigger=PropertyChanged}"
+                                              IsEnabled="{Binding IsReadOnly, Converter={StaticResource InvertBool}}"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="0"
+                                              ToolTip="{Binding TierPreview}" />
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>

@@ -23,10 +23,14 @@ public sealed partial class QuoteEditorViewModel : ObservableObject, IDisposable
     private readonly QuoteBook _book;
     private readonly Workspace _workspace;
     private readonly IDialogService _dialogs;
+    private readonly DocumentExports? _exports;
     private bool _isLoading;
 
-    public QuoteEditorViewModel(Guid quoteId, QuoteBook book, Workspace workspace, IDialogService dialogs)
+    /// <param name="exports">Dışa aktarma (PDF/Excel). null ise düğmeler pasif (testler).</param>
+    public QuoteEditorViewModel(Guid quoteId, QuoteBook book, Workspace workspace, IDialogService dialogs,
+        DocumentExports? exports = null)
     {
+        _exports = exports;
         QuoteId = quoteId;
         _book = book;
         _workspace = workspace;
@@ -198,6 +202,18 @@ public sealed partial class QuoteEditorViewModel : ObservableObject, IDisposable
         }
     }
 
+    // ------------------------------------------------------------ dışa aktarma (bölüm 11)
+
+    private bool CanExport() => _exports is not null && !IsEmpty;
+
+    /// <summary>Müşteri PDF'i: maliyet ve kâr içermez; gönderilmişse donmuş fiyatlarla.</summary>
+    [RelayCommand(CanExecute = nameof(CanExport))]
+    private void ExportPdf() => _exports!.QuotePdf(_book.Price(Quote));
+
+    /// <summary>İç kullanım Excel'i: maliyet, kâr ve marj sütunlarıyla.</summary>
+    [RelayCommand(CanExecute = nameof(CanExport))]
+    private void ExportExcel() => _exports!.QuoteExcel(_book.Price(Quote));
+
     // ------------------------------------------------------------ yükleme ve yenileme
 
     private void OnBookChanged(object? sender, QuoteChangedEventArgs e)
@@ -261,6 +277,8 @@ public sealed partial class QuoteEditorViewModel : ObservableObject, IDisposable
             Lines.Add(vm);
         }
         OnPropertyChanged(nameof(IsEmpty));
+        ExportPdfCommand.NotifyCanExecuteChanged();
+        ExportExcelCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>Hesap sonuçlarını, durum bilgisini ve toplamları yeniler (girdi kutularına dokunmaz).</summary>

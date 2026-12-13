@@ -23,6 +23,7 @@ public sealed partial class QuoteLineViewModel : ObservableObject
         Discount = new DiscountEditorViewModel("İskonto (TL/adet)", "İskontolu birim fiyat");
         Discount.Load(line.Discount);
         _note = line.Note;
+        _includeTierTable = line.IncludeTierTable;
 
         Quantity.Edited += (_, _) => OnQuantityEdited();
         Discount.SettingChanged += (_, _) => RaiseChanged();
@@ -40,6 +41,15 @@ public sealed partial class QuoteLineViewModel : ObservableObject
     [ObservableProperty] private string _note;
 
     [ObservableProperty] private bool _isReadOnly;
+
+    /// <summary>"Kademeli fiyat ekle" (bölüm 15): PDF'te ürünün altında adet / birim fiyat tablosu. Toplamı etkilemez.</summary>
+    [ObservableProperty] private bool _includeTierTable;
+
+    /// <summary>Onay kutusunun ipucu: işaretliyse kademe önizlemesi ("5 adet: 3.494,86 · …"), değilse açıklama.</summary>
+    [ObservableProperty] private string _tierPreview = TierHint;
+
+    private const string TierHint =
+        "Kademeli fiyat ekle: müşteri PDF'inde ürünün altında adet / birim fiyat tablosu çıkar. Teklif toplamını etkilemez.";
 
     // ------------------------------------------------------------ hesaplanan (salt okunur)
 
@@ -68,6 +78,7 @@ public sealed partial class QuoteLineViewModel : ObservableObject
         Quantity = (int)(Quantity.Value ?? _line.Quantity),
         Discount = Discount.Setting,
         Note = Note,
+        IncludeTierTable = IncludeTierTable,
     };
 
     /// <summary>Kaydedilmiş satır tanımını yükler (dışarıdan değişti); kullanıcı olayı tetiklemez.</summary>
@@ -80,6 +91,7 @@ public sealed partial class QuoteLineViewModel : ObservableObject
             if (Quantity.Value != line.Quantity) Quantity.Show(line.Quantity);
             if (Discount.Setting != line.Discount) Discount.Load(line.Discount);
             Note = line.Note;
+            IncludeTierTable = line.IncludeTierTable;
         }
         finally
         {
@@ -95,6 +107,10 @@ public sealed partial class QuoteLineViewModel : ObservableObject
         Discount.IsReadOnly = isReadOnly;
 
         Error = pricing.Error;
+        TierPreview = pricing.Tiers.Count == 0
+            ? TierHint
+            : "PDF'te çıkacak (KDV dahil, iskontosuz): " +
+              string.Join(" · ", pricing.Tiers.Select(t => $"{t.Quantity} adet: {TrFormat.Money(t.UnitPriceInclVat)}"));
         Warning = pricing.UnpricedBomLines > 0 ? $"BOM'da {pricing.UnpricedBomLines} fiyatsız satır" : null;
 
         if (pricing.Values is not { } v)
@@ -138,6 +154,11 @@ public sealed partial class QuoteLineViewModel : ObservableObject
     }
 
     partial void OnNoteChanged(string value)
+    {
+        if (!_isLoading) RaiseChanged();
+    }
+
+    partial void OnIncludeTierTableChanged(bool value)
     {
         if (!_isLoading) RaiseChanged();
     }

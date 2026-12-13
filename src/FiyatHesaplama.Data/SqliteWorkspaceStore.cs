@@ -63,6 +63,10 @@ public sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspaceSt
             ShowQuantityTable = (ReadNullableInt(r, "show_quantity_table") ?? 0) != 0,
             QuantityTiers = QuantityTiers.TryParse(ReadNullableString(r, "quantity_tiers"), out var tiers, out _) ? tiers : d.QuantityTiers,
             BackupKeepCount = ReadNullableInt(r, "backup_keep") ?? d.BackupKeepCount,
+            Company = new CompanyProfile(
+                ReadNullableString(r, "company_name") ?? "", ReadNullableString(r, "company_address") ?? "",
+                ReadNullableString(r, "company_contact") ?? "", ReadNullableString(r, "company_tax") ?? "",
+                ReadNullableString(r, "quote_footer") ?? ""),
         };
     }
 
@@ -180,9 +184,11 @@ public sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspaceSt
         INSERT INTO settings (id, vat_rate, margin_method, hidden_cost_rate, usd_try,
                               free_shipping_threshold, material_shipping_fee, minimum_margin_warning,
                               usd_try_date, rate_kind, price_age_days, rate_age_days, show_quantity_table,
-                              quantity_tiers, backup_keep)
+                              quantity_tiers, backup_keep, company_name, company_address, company_contact,
+                              company_tax, quote_footer)
         VALUES (1, $vat, $method, $hidden, $usd, $threshold, $fee, $minMargin,
-                $usdDate, $rateKind, $priceAge, $rateAge, $showTable, $tiers, $backupKeep)
+                $usdDate, $rateKind, $priceAge, $rateAge, $showTable, $tiers, $backupKeep,
+                $coName, $coAddress, $coContact, $coTax, $footer)
         ON CONFLICT(id) DO UPDATE SET
             vat_rate = excluded.vat_rate, margin_method = excluded.margin_method,
             hidden_cost_rate = excluded.hidden_cost_rate, usd_try = excluded.usd_try,
@@ -192,7 +198,9 @@ public sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspaceSt
             usd_try_date = excluded.usd_try_date, rate_kind = excluded.rate_kind,
             price_age_days = excluded.price_age_days, rate_age_days = excluded.rate_age_days,
             show_quantity_table = excluded.show_quantity_table, quantity_tiers = excluded.quantity_tiers,
-            backup_keep = excluded.backup_keep
+            backup_keep = excluded.backup_keep, company_name = excluded.company_name,
+            company_address = excluded.company_address, company_contact = excluded.company_contact,
+            company_tax = excluded.company_tax, quote_footer = excluded.quote_footer
         """,
         ("$vat", Decimal(a.VatRate)), ("$method", a.MarginMethod.ToString()), ("$hidden", Decimal(a.HiddenCostRate)),
         ("$usd", Decimal(a.UsdTry)), ("$threshold", Decimal(a.FreeShippingThresholdInclVat)),
@@ -200,7 +208,9 @@ public sealed class SqliteWorkspaceStore(SqliteDatabase database) : IWorkspaceSt
         ("$usdDate", NullableDate(a.UsdTryDate)), ("$rateKind", a.RateKind.ToString()),
         ("$priceAge", a.PriceAgeWarningDays), ("$rateAge", a.RateAgeWarningDays),
         ("$showTable", a.ShowQuantityTable ? 1 : 0), ("$tiers", a.QuantityTiers.ToString()),
-        ("$backupKeep", a.BackupKeepCount));
+        ("$backupKeep", a.BackupKeepCount),
+        ("$coName", a.Company.Name), ("$coAddress", a.Company.Address), ("$coContact", a.Company.Contact),
+        ("$coTax", a.Company.TaxInfo), ("$footer", a.Company.QuoteFooter));
 
     private static void WriteProduct(SqliteConnection c, SqliteTransaction tx, Product p)
     {

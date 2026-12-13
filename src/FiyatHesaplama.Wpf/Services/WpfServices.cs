@@ -44,4 +44,7 @@ public sealed class WindowsSystemShell : ISystemShell
 {
     public void OpenFolder(string path) =>
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true });
+
+    public void OpenFile(string path) =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
 }

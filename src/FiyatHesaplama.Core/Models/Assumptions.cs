@@ -63,5 +63,10 @@ public sealed record Assumptions
     /// <summary>Saklanacak otomatik yedek sayısı; eskileri silinir.</summary>
     public int BackupKeepCount { get; init; } = 30;
 
+    // ---------------------------------------------------------------- belge (bölüm 11)
+
+    /// <summary>Teklif PDF'indeki satıcı bilgileri.</summary>
+    public CompanyProfile Company { get; init; } = CompanyProfile.Empty;
+
     public static Assumptions Default { get; } = new();
 }

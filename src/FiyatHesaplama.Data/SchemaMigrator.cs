@@ -172,6 +172,27 @@ internal static class SchemaMigrator
         ALTER TABLE settings ADD COLUMN quantity_tiers TEXT NULL;
         ALTER TABLE settings ADD COLUMN backup_keep INTEGER NULL;
         """,
+
+        // 5: Aşama 6 — teklif belgesi. Satırda "Kademeli fiyat ekle" (bölüm 15) ve gönderilmiş teklifin donmuş
+        // kademe fiyatları; teklif PDF'indeki satıcı bilgileri (NULL = boş).
+        """
+        ALTER TABLE quote_lines ADD COLUMN include_tiers INTEGER NOT NULL DEFAULT 0;
+
+        CREATE TABLE quote_tier_prices (
+            quote_id             TEXT NOT NULL REFERENCES quotes(id) ON DELETE CASCADE,
+            line_id              TEXT NOT NULL,
+            quantity             INTEGER NOT NULL,
+            unit_price_incl_vat  TEXT NOT NULL,
+            PRIMARY KEY (line_id, quantity)
+        );
+        CREATE INDEX ix_quote_tier_prices_quote ON quote_tier_prices(quote_id);
+
+        ALTER TABLE settings ADD COLUMN company_name TEXT NULL;
+        ALTER TABLE settings ADD COLUMN company_address TEXT NULL;
+        ALTER TABLE settings ADD COLUMN company_contact TEXT NULL;
+        ALTER TABLE settings ADD COLUMN company_tax TEXT NULL;
+        ALTER TABLE settings ADD COLUMN quote_footer TEXT NULL;
+        """,
     ];
 
     public static int LatestVersion => Migrations.Length;

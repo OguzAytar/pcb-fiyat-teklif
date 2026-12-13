@@ -113,13 +113,7 @@ public sealed partial class BomLineViewModel : ObservableObject
     /// <summary>"Fiyat tarihi: 13.12.2026" (ipucu).</summary>
     [ObservableProperty] private string _priceDateText = "";
 
-    public static string StatusName(PartMatchType status) => status switch
-    {
-        PartMatchType.Exact => "Tam",
-        PartMatchType.Approximate => "Yaklaşık",
-        PartMatchType.Estimated => "Tahmini",
-        _ => "Yok",
-    };
+    public static string StatusName(PartMatchType status) => status.DisplayName();
 
     partial void OnNumberChanged(string value) => RaiseEdited();
     partial void OnRefChanged(string value) => RaiseEdited();

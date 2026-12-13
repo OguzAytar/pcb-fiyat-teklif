@@ -106,6 +106,37 @@
                                    Visibility="{Binding QuantityTiersError, Converter={StaticResource EmptyToCollapsed}}" />
                     </StackPanel>
                 </Grid>
+                <TextBlock Text="Teklifte kademeli fiyat: satırda 'Kademeli' kutusu işaretlenirse müşteri PDF'inde bu kademeler ve satırın kendi adedi gösterilir." Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,0" />
+
+                <!-- Teklif belgesi (bölüm 11): satıcı bilgileri -->
+                <TextBlock Text="Teklif PDF'i — firma bilgileri" Style="{StaticResource SectionTitle}" />
+                <TextBlock Text="PDF'in başlığında ve altında görünür; boş bırakılan alan basılmaz. Değişiklik alandan çıkınca kaydedilir." Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="230" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="Firma adı" VerticalAlignment="Center" />
+                    <TextBox Grid.Column="1" Text="{Binding CompanyName}" Width="420" HorizontalAlignment="Left" Margin="0,2" />
+                    <TextBlock Grid.Row="1" Text="Adres" Margin="0,6,0,0" />
+                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding CompanyAddress}" Width="420" HorizontalAlignment="Left" Margin="0,2"
+                             AcceptsReturn="True" TextWrapping="Wrap" MinHeight="52" />
+                    <TextBlock Grid.Row="2" Text="İletişim (telefon, e-posta, web)" Margin="0,6,0,0" />
+                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding CompanyContact}" Width="420" HorizontalAlignment="Left" Margin="0,2"
+                             AcceptsReturn="True" TextWrapping="Wrap" MinHeight="36" />
+                    <TextBlock Grid.Row="3" Text="Vergi dairesi / no" VerticalAlignment="Center" />
+                    <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding CompanyTaxInfo}" Width="420" HorizontalAlignment="Left" Margin="0,2" />
+                    <TextBlock Grid.Row="4" Text="Teklif alt notu" Margin="0,6,0,0" ToolTip="Ör. ödeme ve teslim koşulları" />
+                    <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding QuoteFooter}" Width="420" HorizontalAlignment="Left" Margin="0,2"
+                             AcceptsReturn="True" TextWrapping="Wrap" MinHeight="52" ToolTip="Ör. ödeme ve teslim koşulları; her teklifin altına yazılır." />
+                </Grid>
             </StackPanel>
         </ScrollViewer>
     </DataTemplate>

@@ -34,4 +34,7 @@ public interface IUiDispatcher
 public interface ISystemShell
 {
     void OpenFolder(string path);
+
+    /// <summary>Dosyayı varsayılan uygulamasıyla açar (PDF görüntüleyici, Excel).</summary>
+    void OpenFile(string path);
 }

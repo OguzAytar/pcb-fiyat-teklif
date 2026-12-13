@@ -169,3 +169,27 @@ public sealed class InMemoryBackupService(InMemoryStore store) : FiyatHesaplama.
         store.ReplaceAll(_backups.Single(b => b.Info.Path == backupPath).Data);
     }
 }
+
+/// <summary>Açılan klasör ve dosyaları kaydeder.</summary>
+public sealed class RecordingShell : ISystemShell
+{
+    public List<string> Opened { get; } = [];
+
+    public void OpenFolder(string path) => Opened.Add(path);
+
+    public void OpenFile(string path) => Opened.Add(path);
+}
+
+/// <summary>Kaydetme penceresi: verilen yolu döndürür (null = vazgeçildi) ve sorulan varsayılan adları kaydeder.</summary>
+public sealed class FakeFiles(string? savePath) : IFilePickerService
+{
+    public List<string> SuggestedNames { get; } = [];
+
+    public string? OpenFile(string title, string filter) => null;
+
+    public string? SaveFile(string title, string filter, string defaultFileName)
+    {
+        SuggestedNames.Add(defaultFileName);
+        return savePath;
+    }
+}

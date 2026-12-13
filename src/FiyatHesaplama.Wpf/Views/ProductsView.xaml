@@ -18,6 +18,10 @@
                 <Button Content="Ekle" Command="{Binding AddCommand}" Style="{StaticResource ToolbarButton}" />
                 <Button Content="Kopyala" Command="{Binding DuplicateCommand}" Style="{StaticResource ToolbarButton}" />
                 <Button Content="Sil" Command="{Binding DeleteCommand}" Style="{StaticResource ToolbarButton}" />
+                <Button Content="Excel…" Command="{Binding ExportExcelCommand}" Style="{StaticResource ToolbarButton}"
+                        ToolTip="Seçili ürünün raporu: hesap adımları ve BOM (iç kullanım, maliyet içerir)." />
+                <Button Content="PDF…" Command="{Binding ExportPdfCommand}" Style="{StaticResource ToolbarButton}"
+                        ToolTip="Seçili ürünün fiyat özeti: adet, birim fiyat, iskontolu fiyat, toplam. Maliyet görünmez." />
             </WrapPanel>
             <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="0,0,0,8"
                        Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}"

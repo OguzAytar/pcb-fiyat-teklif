@@ -30,7 +30,16 @@ public sealed record QuoteLine
     public DiscountSetting Discount { get; init; } = DiscountSetting.None;
 
     public string Note { get; init; } = "";
+
+    /// <summary>
+    /// "Kademeli fiyat ekle" (bölüm 15): müşteri PDF'inde ürünün altında küçük bir adet / birim fiyat tablosu çıkar.
+    /// Teklif toplamını ETKİLEMEZ; toplam her zaman satırın gerçek adediyle hesaplanır.
+    /// </summary>
+    public bool IncludeTierTable { get; init; }
 }
+
+/// <summary>Adet–fiyat tablosunun müşteriye giden satırı: bir adetteki birim fiyat (KDV dahil, iskontosuz).</summary>
+public sealed record TierPrice(int Quantity, decimal UnitPriceInclVat);
 
 /// <summary>
 /// Bir satırın dondurulmuş (veya canlı hesaplanmış) birim değerleri. Diğer her şey bunlardan türetilir:
@@ -62,7 +71,16 @@ public sealed record QuoteLineValues(
 /// Sonraki ürün/BOM/kur/varsayım değişiklikleri bu teklifi etkilemez.
 /// </summary>
 /// <param name="Lines">Teklif satırlarıyla aynı sırada; anahtar satır kimliği.</param>
-public sealed record QuoteSnapshot(DateTime TakenAt, Assumptions Assumptions, IReadOnlyDictionary<Guid, QuoteLineValues> Lines);
+/// <param name="Tiers">"Kademeli fiyat ekle" işaretli satırların donmuş kademe fiyatları (anahtar satır kimliği).
+/// Kademe fiyatları da dondurulur; yoksa aylar sonra basılan PDF'te üst kısım donmuş, kademe tablosu güncel olurdu.</param>
+public sealed record QuoteSnapshot(
+    DateTime TakenAt,
+    Assumptions Assumptions,
+    IReadOnlyDictionary<Guid, QuoteLineValues> Lines,
+    IReadOnlyDictionary<Guid, IReadOnlyList<TierPrice>>? Tiers = null)
+{
+    public IReadOnlyList<TierPrice> TiersOf(Guid lineId) => Tiers?.GetValueOrDefault(lineId) ?? [];
+}
 
 /// <summary>Teklif / sepet: birden çok ürün, farklı adetler, satır ve sepet iskontosu. Değişmezdir.</summary>
 public sealed record Quote
