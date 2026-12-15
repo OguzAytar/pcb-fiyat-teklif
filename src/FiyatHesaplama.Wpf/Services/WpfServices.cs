@@ -48,3 +48,8 @@ public sealed class WindowsSystemShell : ISystemShell
     public void OpenFile(string path) =>
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
 }
+
+public sealed class WpfClipboardService : IClipboardService
+{
+    public void SetText(string text) => Clipboard.SetText(text);
+}

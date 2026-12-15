@@ -18,7 +18,7 @@
     <AssemblyName>PcbFiyatTeklif.Mcp</AssemblyName>
     <RootNamespace>FiyatHesaplama.Mcp</RootNamespace>
     <Product>PCB Fiyat ve Teklif — yapay zeka bağlantısı</Product>
-    <Version>1.3.0</Version>
+    <Version>1.1.0</Version>
     <Company>Oğuz Aytar</Company>
     <Copyright>© 2026 Oğuz Aytar</Copyright>
     <InvariantGlobalization>false</InvariantGlobalization>

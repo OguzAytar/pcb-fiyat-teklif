@@ -12,6 +12,7 @@ using FiyatHesaplama.ViewModels.Quotes;
 using FiyatHesaplama.ViewModels.Services;
 using FiyatHesaplama.ViewModels.Settings;
 using FiyatHesaplama.ViewModels.Backups;
+using FiyatHesaplama.ViewModels.AiConnection;
 
 namespace FiyatHesaplama.ViewModels;
 
@@ -32,13 +33,14 @@ public sealed partial class ShellViewModel : ObservableObject, IRecipient<Naviga
         AssumptionsPageViewModel assumptions,
         ImportPageViewModel import,
         BackupsPageViewModel backups,
+        AiConnectionPageViewModel ai,
         Workspace workspace,
         IPersistenceScheduler persistence,
         IUiDispatcher dispatcher,
         IMessenger messenger,
         ExternalChangeWatcher externalChanges)
     {
-        Pages = [products, comparison, quotes, requirements, stock, bom, parts, assumptions, import, backups];
+        Pages = [products, comparison, quotes, requirements, stock, bom, parts, assumptions, import, backups, ai];
         _selectedPage = products;
         _workspace = workspace;
         _assumptionsPage = assumptions;

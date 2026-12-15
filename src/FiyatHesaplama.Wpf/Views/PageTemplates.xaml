@@ -9,7 +9,8 @@
                     xmlns:settings="clr-namespace:FiyatHesaplama.ViewModels.Settings;assembly=FiyatHesaplama.ViewModels"
                     xmlns:quotes="clr-namespace:FiyatHesaplama.ViewModels.Quotes;assembly=FiyatHesaplama.ViewModels"
                     xmlns:inventory="clr-namespace:FiyatHesaplama.ViewModels.Inventory;assembly=FiyatHesaplama.ViewModels"
-                    xmlns:import="clr-namespace:FiyatHesaplama.ViewModels.Import;assembly=FiyatHesaplama.ViewModels">
+                    xmlns:import="clr-namespace:FiyatHesaplama.ViewModels.Import;assembly=FiyatHesaplama.ViewModels"
+                    xmlns:ai="clr-namespace:FiyatHesaplama.ViewModels.AiConnection;assembly=FiyatHesaplama.ViewModels">
 
     <!--
         ViewModel türü → View eşlemesi. Sekme içeriği seçili sayfanın türüne göre buradan bulunur.
@@ -217,6 +218,78 @@
                 <ListBox Grid.Row="2" ItemsSource="{Binding Warnings}"
                          Visibility="{Binding Warnings.Count, Converter={StaticResource EmptyToCollapsed}}" />
             </Grid>
+        </DockPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type ai:AiConnectionPageViewModel}">
+        <DockPanel Margin="16">
+            <StackPanel DockPanel.Dock="Top">
+                <TextBlock Text="Yapay zeka bağlantısı" Style="{StaticResource PageTitle}" />
+                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8"
+                           Text="Claude ve diğer MCP destekleyen yapay zekalar sohbetten parça arayabilir, fiyat hesaplayabilir, teklif hazırlayabilir. Aynı veritabanını kullanırlar: yaptıkları değişiklik birkaç saniye içinde burada görünür. İlk yazmadan önce otomatik yedek alınır; her işlem aşağıdaki geçmişe düşer." />
+                <TextBlock Text="Sunucu" Style="{StaticResource SectionTitle}" Margin="0,4,0,4" />
+                <TextBox Text="{Binding ExeText, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" />
+
+                <TextBlock Text="İstemciler" Style="{StaticResource SectionTitle}" />
+                <ItemsControl ItemsSource="{Binding Clients}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <Button Grid.Column="1" Content="Bağla" Command="{Binding ConnectCommand}" Style="{StaticResource ToolbarButton}"
+                                        ToolTip="Ayar dosyasına 'pcb-fiyat' sunucusunu ekler (önce dosyanın yedeği alınır; diğer sunuculara dokunulmaz)." />
+                                <Button Grid.Column="2" Content="Kaldır" Command="{Binding DisconnectCommand}" Style="{StaticResource ToolbarButton}" />
+                                <Button Grid.Column="3" Content="Klasörü aç" Style="{StaticResource ToolbarButton}"
+                                        Command="{Binding DataContext.OpenConfigFolderCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        CommandParameter="{Binding}" ToolTip="{Binding ConfigPath}" />
+                                <TextBlock Grid.Column="4" Text="{Binding State}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="8,0,0,0" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <Grid Margin="0,6,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="130" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Claude Code" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Content="Komutu kopyala" Command="{Binding CopyClaudeCodeCommandCommand}" Style="{StaticResource ToolbarButton}" />
+                    <TextBox Grid.Column="2" Text="{Binding ClaudeCodeCommand, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" VerticalAlignment="Center" Margin="8,0,0,0" />
+                </Grid>
+
+                <Expander Header="Diğer istemciler (örnek ayar)" Margin="0,8,0,0">
+                    <StackPanel Margin="0,4,0,0">
+                        <Button Content="Örnek ayarı kopyala" Command="{Binding CopyGenericJsonCommand}" Style="{StaticResource ToolbarButton}" HorizontalAlignment="Left" />
+                        <TextBox Text="{Binding GenericJson, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Expander>
+
+                <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Margin="0,8,0,0" FontWeight="SemiBold" />
+
+                <DockPanel Margin="0,14,0,6">
+                    <Button DockPanel.Dock="Right" Content="Yenile" Command="{Binding RefreshCommand}" Style="{StaticResource ToolbarButton}" />
+                    <TextBlock Text="Yapay zeka geçmişi" Style="{StaticResource SectionTitle}" Margin="0" VerticalAlignment="Center" />
+                </DockPanel>
+                <TextBlock Text="{Binding LastActivity}" Style="{StaticResource Hint}" Margin="0,0,0,4" />
+            </StackPanel>
+            <DataGrid ItemsSource="{Binding History}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+                      GridLinesVisibility="Horizontal" SelectionMode="Single" CellStyle="{StaticResource SoftSelectionCell}">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Zaman" Binding="{Binding At}" Width="140" />
+                    <DataGridTextColumn Header="Araç" Binding="{Binding Tool}" Width="160" />
+                    <DataGridTextColumn Header="Sonuç" Binding="{Binding Result}" Width="60" />
+                    <DataGridTextColumn Header="Ne yapıldı" Binding="{Binding Summary}" Width="*" />
+                </DataGrid.Columns>
+            </DataGrid>
         </DockPanel>
     </DataTemplate>
 </ResourceDictionary>

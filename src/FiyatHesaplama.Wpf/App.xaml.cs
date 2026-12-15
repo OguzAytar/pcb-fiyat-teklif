@@ -11,6 +11,7 @@ using FiyatHesaplama.Interop.Excel;
 using FiyatHesaplama.Interop.Pdf;
 using FiyatHesaplama.Interop.Rates;
 using FiyatHesaplama.ViewModels.Backups;
+using FiyatHesaplama.ViewModels.AiConnection;
 using FiyatHesaplama.ViewModels;
 using FiyatHesaplama.ViewModels.Bom;
 using FiyatHesaplama.ViewModels.Comparison;
@@ -106,6 +107,7 @@ public partial class App : Application
         services.AddSingleton<IFilePickerService, WpfFilePickerService>();
         services.AddSingleton<IUiDispatcher, WpfUiDispatcher>();
         services.AddSingleton<ISystemShell, WindowsSystemShell>();
+        services.AddSingleton<IClipboardService, WpfClipboardService>();
 
         // Sayfalar (uygulama boyunca tek örnek: sekme değişince durum korunur)
         services.AddSingleton<ProductsPageViewModel>();
@@ -118,6 +120,9 @@ public partial class App : Application
         services.AddSingleton<AssumptionsPageViewModel>();
         services.AddSingleton<ImportPageViewModel>();
         services.AddSingleton<BackupsPageViewModel>();
+        services.AddSingleton(new AiConnectionOptions(
+            Path.Combine(AppContext.BaseDirectory, "PcbFiyatTeklif.Mcp.exe"), AiClientConfig.Discover()));
+        services.AddSingleton<AiConnectionPageViewModel>();
         services.AddSingleton<ShellViewModel>();
 
         return services;

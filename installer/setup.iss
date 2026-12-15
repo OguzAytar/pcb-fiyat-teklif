@@ -53,6 +53,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "..\artifacts\publish\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
+; Yapay zeka bağlantısı (MCP sunucusu); uygulamadaki "Yapay zeka" sekmesi istemcileri bu exe'ye bağlar.
+Source: "..\artifacts\publish\PcbFiyatTeklif.Mcp.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; QuestPDF yazı tipi arşivi exe'nin yanında olmalı; yoksa PDF üretilemez.
 Source: "..\artifacts\publish\questpdf_fonts_lato.br"; DestDir: "{app}"; Flags: ignoreversion
 

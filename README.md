@@ -25,6 +25,23 @@ Gereksinim: Windows 10/11, 64 bit.
 - **Belgeler**: müşteriye PDF teklif (maliyet ve kâr içermez), iç kullanım için Excel raporu.
 - **Güvenlik**: otomatik yedekler, kur ve parça fiyatı yaşı uyarıları, eski ürün revizyonlarını arşivleme.
 
+## Yapay zeka bağlantısı (MCP)
+
+Claude ve MCP destekleyen diğer yapay zekalar sohbetten uygulamayı kullanabilir: parça arama ve fiyat girme, ürün
+fiyatı hesaplama, KiCad BOM içe aktarma, teklif hazırlama ve PDF'ini üretme, stok ve malzeme ihtiyacı. Örnek:
+*"PLC 6-5'ten 250 adet için ABC Otomasyon'a %5 iskontolu teklif hazırla, PDF'ini oluştur."*
+
+- Kurulumla `PcbFiyatTeklif.Mcp.exe` gelir. Uygulamadaki **Yapay zeka** sekmesinden **Claude Desktop** ya da **VS Code**
+  tek tıkla bağlanır (istemcinin ayar dosyası önce yedeklenir, diğer sunuculara dokunulmaz). **Claude Code** için aynı
+  sekmede kopyalanabilir komut vardır: `claude mcp add --scope user pcb-fiyat -- "<kurulum klasörü>\PcbFiyatTeklif.Mcp.exe"`.
+- Hesaplar uygulamadakiyle aynıdır. Yapay zekanın yaptığı değişiklik açık uygulamada birkaç saniye içinde görünür.
+- Güvenlik: değişiklik yapan araçlar önce önizleme (`dry_run`) sunar; teklif durumunu değiştirmek ve parça silmek
+  ayrıca onay (`confirm`) ister. İlk yazmadan önce veritabanı yedeklenir, her işlem **Yapay zeka geçmişi** listesine
+  düşer. Fiyatsız parçası olan ürünle teklif, açık izin olmadan oluşturulmaz. Dosyalar yalnızca Belgeler, Masaüstü ve
+  İndirilenler altında okunur/yazılır. Sunucu ağ dinlemez (yalnızca bu bilgisayardaki istemciler).
+- Yapay zekaya alan kurallarını öğreten skill: [`skills/pcb-fiyat/SKILL.md`](skills/pcb-fiyat/SKILL.md) (Claude'a skill olarak
+  eklenebilir ya da diğer yapay zekalara sistem talimatı olarak verilebilir).
+
 ## Verileriniz
 
 Tüm veriler bilgisayarınızda, `%LOCALAPPDATA%\FiyatHesaplama` klasöründe tutulur (`fiyat.db` ve `Yedekler`). Uygulamayı güncellemek ya da kaldırmak bu klasörü silmez.
@@ -48,4 +65,4 @@ Sürüm paketi (kurulum + taşınabilir zip; [Inno Setup 6](https://jrsoftware.o
 powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.1.0
 ```
 
-Proje yapısı: `Core` (hesap ve alan modeli, UI bağımsız) → `Data` (SQLite) ve `Interop` (Excel, PDF, CSV) → `ViewModels` (UI bağımsız) → `Wpf` (arayüz). Ayrıntılı şartname: [`prompt.md`](prompt.md).
+Proje yapısı: `Core` (hesap ve alan modeli, UI bağımsız) → `Data` (SQLite) ve `Interop` (Excel, PDF, CSV) → `ViewModels` (UI bağımsız) → `Composition` (ortak servis kayıtları) → `Wpf` (arayüz) ve `Mcp` (yapay zeka sunucusu, stdio). MCP planı: [`docs/MCP-PLAN.md`](docs/MCP-PLAN.md). Deneme için veritabanı yolu `FIYAT_DB` ortam değişkeniyle değiştirilebilir. Ayrıntılı şartname: [`prompt.md`](prompt.md).

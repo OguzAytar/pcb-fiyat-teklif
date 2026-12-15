@@ -38,3 +38,9 @@ public interface ISystemShell
     /// <summary>Dosyayı varsayılan uygulamasıyla açar (PDF görüntüleyici, Excel).</summary>
     void OpenFile(string path);
 }
+
+/// <summary>Panoya metin kopyalama (ör. Claude Code bağlantı komutu).</summary>
+public interface IClipboardService
+{
+    void SetText(string text);
+}
