@@ -24,9 +24,10 @@ public sealed partial class BackupsPageViewModel : PageViewModel
     private readonly IPersistenceScheduler _persistence;
     private readonly IDialogService _dialogs;
     private readonly ISystemShell _shell;
+    private readonly ExternalChangeWatcher? _watcher;
 
     public BackupsPageViewModel(IBackupService backups, Workspace workspace, InventoryBook inventory, QuoteBook quotes,
-        IPersistenceScheduler persistence, IDialogService dialogs, ISystemShell shell)
+        IPersistenceScheduler persistence, IDialogService dialogs, ISystemShell shell, ExternalChangeWatcher? watcher = null)
         : base("Yedekler")
     {
         _backups = backups;
@@ -36,6 +37,7 @@ public sealed partial class BackupsPageViewModel : PageViewModel
         _persistence = persistence;
         _dialogs = dialogs;
         _shell = shell;
+        _watcher = watcher;
         Refresh();
     }
 
@@ -106,6 +108,7 @@ public sealed partial class BackupsPageViewModel : PageViewModel
         _workspace.Load();
         _inventory.Load();
         _quotes.Load();
+        _watcher?.Baseline();   // yedekteki değişiklik sayaçları "dışarıdan değişti" sanılmasın
 
         Status = $"Geri yüklendi: {item.FileName} · önceki veri: {safety.FileName}";
         Refresh();

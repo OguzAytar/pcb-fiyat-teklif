@@ -1,6 +1,6 @@
 # MCP sunucusu planı — yapay zekaların uygulamayı kullanması
 
-Durum: **uygulanıyor** (2026-12-15). Aşama 0–3 bitti (sunucu, 23 araç, testler).
+Durum: **uygulandı** (2026-12-15), sürüm yayını bekliyor. Plandan farklar: ortak kayıtlar ayrı `FiyatHesaplama.Composition` projesinde; ek araç `set_cost_free_lines`; `import_kicad_bom` varsayılanı `dry_run: true`; istemciler Claude Desktop (Store sürümü dahil), Claude Code, VS Code.
 
 ## 1. Amaç
 
