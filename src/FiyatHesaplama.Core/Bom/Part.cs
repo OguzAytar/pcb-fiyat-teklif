@@ -76,6 +76,27 @@ public sealed record Part
             ? OzdisanCode.Trim()
             : SupplierCodes.Find(supplier) ?? "";
 
+    /// <summary>Tüm tedarikçi kodları: önce Özdisan (doluysa), sonra <see cref="SupplierCodes"/> girildiği sırayla.</summary>
+    public IReadOnlyList<SupplierCode> AllSupplierCodes =>
+        OzdisanCode.Trim() is { Length: > 0 } ozdisan
+            ? [new SupplierCode(SupplierCodeList.Ozdisan, ozdisan), .. SupplierCodes]
+            : [.. SupplierCodes];
+
+    /// <summary>
+    /// Satın almada varsayılan tedarikçi ve kodu: maliyet tedarikçisi (<see cref="CostSupplier"/>, orada kodu varsa) →
+    /// Özdisan (kodu varsa) → tedarikçi kodlarındaki ilk tedarikçi. Hiçbir tedarikçide kodu yoksa null.
+    /// </summary>
+    public SupplierCode? DefaultPurchaseCode
+    {
+        get
+        {
+            var all = AllSupplierCodes;
+            var cost = string.IsNullOrWhiteSpace(CostSupplier) ? null
+                : all.FirstOrDefault(c => SupplierPriceList.SameSupplier(c.Supplier, CostSupplier));
+            return cost ?? all.FirstOrDefault();
+        }
+    }
+
     /// <summary>
     /// Parçalarda geçen tedarikçiler: önce Özdisan (yerleşik), sonra kodlarda yazıldığı biçimiyle alfabetik.
     /// Sepet çıktısında tedarikçi seçimi buradan gelir.

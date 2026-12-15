@@ -21,6 +21,14 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
+        <!-- Satır içi tedarikçi seçimi: satır yüksekliğini büyütmeyen sıkı ComboBox (Fluent varsayılanı ~32 px). -->
+        <Style x:Key="CellComboBox" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Padding" Value="6,0,0,0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
         <Style x:Key="TotalLabel" TargetType="TextBlock">
             <Setter Property="Margin" Value="0,3,16,3" />
             <Setter Property="VerticalAlignment" Value="Center" />
@@ -70,17 +78,38 @@
                 <TextBlock Style="{StaticResource PageTitle}">
                     <Run Text="Malzeme ihtiyacı: " /><Run Text="{Binding SourceDescription, Mode=OneWay}" />
                 </TextBlock>
-                <TextBlock Text="{Binding SummaryText}" Style="{StaticResource Hint}" Margin="0,0,0,8" />
+                <TextBlock Text="{Binding SummaryText}" Style="{StaticResource Hint}" />
+                <TextBlock Text="{Binding SupplierSplitText}" Style="{StaticResource Hint}" Margin="0,0,0,8"
+                           ToolTip="Her parça tek tedarikçiden alınır: listede 'Tedarikçi' sütunundan değiştirilebilir. Sepete yalnızca o tedarikçiye düşen satırlar girer." />
                 <Border Style="{StaticResource WarningBanner}" DataContext="{Binding Warning}">
                     <TextBlock Text="{Binding}" TextWrapping="Wrap" />
                 </Border>
 
                 <DataGrid ItemsSource="{Binding Lines}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
                           GridLinesVisibility="Horizontal" MaxHeight="480" CellStyle="{StaticResource SoftSelectionCell}"
-                          RowStyle="{StaticResource RequirementRowStyle}"
+                          RowStyle="{StaticResource RequirementRowStyle}" EnableRowVirtualization="False"
                           Visibility="{Binding HasLines, Converter={StaticResource BoolToVisibility}}">
+                    <!-- Satır sanallaştırması kapalı: satır kabı yeniden kullanılınca hücredeki ComboBox, seçimi yeni satıra
+                         null olarak geri yazabiliyor. Liste en fazla birkaç yüz satır. -->
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="Özdisan kodu" Binding="{Binding OzdisanCode}" Width="140" />
+                        <DataGridTemplateColumn Header="Tedarikçi" Width="120" SortMemberPath="Supplier">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate DataType="{x:Type vm:RequirementRow}">
+                                    <Grid>
+                                        <ComboBox ItemsSource="{Binding SupplierOptions}" SelectedItem="{Binding Supplier, UpdateSourceTrigger=PropertyChanged}"
+                                                  Style="{StaticResource CellComboBox}" AutomationProperties.Name="Tedarikçi"
+                                                  Visibility="{Binding CanChooseSupplier, Converter={StaticResource BoolToVisibility}}"
+                                                  ToolTip="Parça bu tedarikçiden alınır ve yalnızca onun sepetine girer. Liste: parçanın kodu olan tedarikçiler." />
+                                        <TextBlock Text="{Binding Supplier}" Margin="4,0" VerticalAlignment="Center"
+                                                   Visibility="{Binding HasSingleSupplier, Converter={StaticResource BoolToVisibility}}" />
+                                        <TextBlock Text="kod yok" Margin="4,0" VerticalAlignment="Center" Foreground="{StaticResource ErrorBrush}"
+                                                   Visibility="{Binding HasNoCode, Converter={StaticResource BoolToVisibility}}"
+                                                   ToolTip="Parça Veritabanı'nda Özdisan kodu da diğer tedarikçi kodları da boş: hiçbir sepete girmez." />
+                                    </Grid>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="Sipariş kodu" Binding="{Binding Code}" Width="140" />
                         <DataGridTextColumn Header="Diğer kodlar" Binding="{Binding OtherCodes}" Width="170" />
                         <DataGridTextColumn Header="Value" Binding="{Binding Value}" Width="130" />
                         <DataGridTextColumn Header="Kılıf" Binding="{Binding Package}" Width="110" />
@@ -156,8 +185,14 @@
                             <TextBlock Text="Sepet tedarikçisi" VerticalAlignment="Center" Margin="0,0,8,0" />
                             <ComboBox ItemsSource="{Binding CartSuppliers}" SelectedItem="{Binding CartSupplier}" Width="170"
                                       AutomationProperties.Name="Sepet tedarikçisi"
-                                      ToolTip="Sepete bu tedarikçideki kodlar yazılır. Liste: Özdisan + Parça Veritabanı'ndaki 'Tedarikçi kodları'nda geçen tedarikçiler." />
+                                      ToolTip="Sepete, listede bu tedarikçiye düşen satırlar o tedarikçideki kodlarıyla yazılır. Liste: Özdisan + Parça Veritabanı'ndaki 'Tedarikçi kodları'nda geçen tedarikçiler." />
                         </StackPanel>
+                        <WrapPanel Margin="0,0,0,6">
+                            <Button Content="Kodu olanları buna ata" Command="{Binding AssignAllToCartSupplierCommand}" Style="{StaticResource ToolbarButton}" Margin="0,0,6,0"
+                                    ToolTip="Sepet tedarikçisinde kodu olan tüm satırları o tedarikçiye atar (ör. siparişin tamamını LCSC'den vermek için)." />
+                            <Button Content="Varsayılana dön" Command="{Binding ResetSuppliersCommand}" Style="{StaticResource ToolbarButton}"
+                                    ToolTip="Elle seçimleri siler. Varsayılan: maliyet tedarikçisi, yoksa Özdisan, yoksa parçanın ilk tedarikçi kodu." />
+                        </WrapPanel>
                         <WrapPanel>
                             <Button Content="Sepet (CSV)" Command="{Binding ExportCartCsvCommand}" Style="{StaticResource ToolbarButton}" Margin="0,0,6,6" />
                             <Button Content="Sepet (Excel)" Command="{Binding ExportCartExcelCommand}" Style="{StaticResource ToolbarButton}" Margin="0,0,6,6" />

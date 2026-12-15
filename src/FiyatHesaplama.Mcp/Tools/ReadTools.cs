@@ -182,8 +182,9 @@ public sealed class ReadTools(McpData data)
 
     [McpServerTool(Name = "get_requirements", Title = "Malzeme ihtiyacı", ReadOnly = true, Idempotent = true)]
     [Description("Satın alma listesi: brüt ihtiyaç, stok, rezerve, net ihtiyaç, alınacak (MOQ ve sipariş katına yuvarlanmış), " +
-                 "birim fiyat ve tutar; eşleşmeyen BOM satırları ayrıca. Kaynak: bir teklif, bir ürün + adet, ya da hiçbiri " +
-                 "verilmezse tüm onaylı teklifler.")]
+                 "birim fiyat ve tutar; eşleşmeyen BOM satırları ayrıca. Her satırda alınacağı tedarikçi ve sipariş kodu (maliyet " +
+                 "tedarikçisi, yoksa Özdisan, yoksa ilk tedarikçi kodu; hiç kodu yoksa boş) ve diğer tedarikçi kodları. " +
+                 "Kaynak: bir teklif, bir ürün + adet, ya da hiçbiri verilmezse tüm onaylı teklifler.")]
     public object GetRequirements(
         [Description("Teklif numarası.")] string? quote = null,
         [Description("Ürün adı (quantity ile).")] string? product = null,
@@ -217,18 +218,24 @@ public sealed class ReadTools(McpData data)
         return new
         {
             source,
-            lines = result.Lines.Select(l => new
+            lines = result.Lines.Select(l =>
             {
-                part = l.Part.Key,
-                ozdisan_code = Views.N(l.Part.OzdisanCode),
-                gross = l.Gross,
-                stock = l.Stock,
-                reserved = l.Reserved,
-                net = l.Net,
-                to_buy = l.ToBuy,
-                unit_price = Views.R(l.UnitPrice),
-                amount = Views.R(l.Amount),
-                used_in = l.UsedIn,
+                var code = l.Part.DefaultPurchaseCode;   // maliyet tedarikçisi → Özdisan → ilk tedarikçi kodu
+                return new
+                {
+                    part = l.Part.Key,
+                    supplier = code?.Supplier,
+                    order_code = code?.Code,
+                    other_codes = Views.N(PurchaseSuppliers.OtherCodes(l.Part, code)),
+                    gross = l.Gross,
+                    stock = l.Stock,
+                    reserved = l.Reserved,
+                    net = l.Net,
+                    to_buy = l.ToBuy,
+                    unit_price = Views.R(l.UnitPrice),
+                    amount = Views.R(l.Amount),
+                    used_in = l.UsedIn,
+                };
             }).ToList(),
             unmatched = Views.NonEmpty(result.Unmatched.Select(u => $"{u.ProductName}: {u.Ref} · {u.Value} | {u.Footprint} × {u.Quantity}").ToList()),
             total_excl_vat = Views.R(result.TotalExclVat),

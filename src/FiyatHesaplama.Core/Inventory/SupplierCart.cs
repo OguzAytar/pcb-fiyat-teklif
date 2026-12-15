@@ -13,17 +13,32 @@ public sealed record CartExportFormat(string CodeHeader = "Ürün Kodu", string 
 public sealed record CartItem(string Code, int Quantity);
 
 /// <summary>
-/// Bir tedarikçinin sepet çıktısı: yalnızca Alınacak > 0 olan satırlar, o tedarikçideki kodla
-/// (<see cref="Bom.Part.CodeFor"/>: Özdisan ya da LCSC, Mouser…). O tedarikçide kodu olmayanlar ayrıca listelenir.
+/// Bir tedarikçinin sepet çıktısı: Alınacak > 0 olan ve bu tedarikçiye düşen satırlar (<see cref="PurchaseSuppliers"/>),
+/// o tedarikçideki kodla. Başka tedarikçiye düşenler o tedarikçinin sepetindedir (<see cref="OtherSuppliers"/>: yalnızca sayı);
+/// hiçbir tedarikçide kodu olmayanlar <see cref="WithoutCode"/> içinde ayrıca listelenir.
 /// </summary>
 public sealed record SupplierCart(string Supplier, IReadOnlyList<CartItem> Items, IReadOnlyList<RequirementLine> WithoutCode)
 {
-    public static SupplierCart From(IEnumerable<RequirementLine> lines, string supplier = Bom.SupplierCodeList.Ozdisan)
+    /// <summary>Bu sepete girmeyip başka tedarikçiden alınacak kalemler: tedarikçi → kalem sayısı.</summary>
+    public IReadOnlyList<(string Supplier, int Items)> OtherSuppliers { get; init; } = [];
+
+    /// <param name="choice">Elle tedarikçi seçimleri; null ise her parça varsayılan tedarikçisine düşer.</param>
+    public static SupplierCart From(IEnumerable<RequirementLine> lines, string supplier = Bom.SupplierCodeList.Ozdisan,
+        PurchaseSuppliers? choice = null)
     {
-        var toBuy = lines.Where(l => l.ToBuy > 0).Select(l => (Line: l, Code: l.Part.CodeFor(supplier))).ToList();
+        choice ??= new PurchaseSuppliers();
+        var toBuy = lines.Where(l => l.ToBuy > 0).Select(l => (Line: l, Code: choice.For(l.Part))).ToList();
+        bool Here(Bom.SupplierCode c) => Bom.SupplierPriceList.SameSupplier(c.Supplier, supplier);
+
         return new SupplierCart(supplier,
-            toBuy.Where(x => x.Code.Length > 0).Select(x => new CartItem(x.Code, x.Line.ToBuy)).ToList(),
-            toBuy.Where(x => x.Code.Length == 0).Select(x => x.Line).ToList());
+            toBuy.Where(x => x.Code is { } c && Here(c)).Select(x => new CartItem(x.Code!.Code, x.Line.ToBuy)).ToList(),
+            toBuy.Where(x => x.Code is null).Select(x => x.Line).ToList())
+        {
+            OtherSuppliers = toBuy.Where(x => x.Code is { } c && !Here(c))
+                .GroupBy(x => x.Code!.Supplier.ToUpper(CultureInfo.GetCultureInfo("tr-TR")))
+                .Select(g => (g.First().Code!.Supplier, g.Count()))
+                .ToList(),
+        };
     }
 
     /// <summary>CSV metni (BOM'u dosyaya yazan taraf ekler: <see cref="Encoding"/>).</summary>

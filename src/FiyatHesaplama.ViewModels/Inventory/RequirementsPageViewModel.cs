@@ -23,12 +23,65 @@ public sealed partial class QuoteChoice(Guid id, string title, QuoteStatus statu
     [ObservableProperty] private bool _isSelected;
 }
 
-/// <summary>İhtiyaç listesindeki bir satır (gösterim).</summary>
-public sealed record RequirementRow(
-    string OzdisanCode, string Value, string Package, string Manufacturer,
-    int Gross, int Stock, int Reserved, int Available, int Net, int Moq, int Multiple, int ToBuy, int Excess,
-    string UnitPrice, string Amount, string UsedIn, bool CoveredByStock, bool HasExcess, bool IsNegativeAvailable,
-    string AlternativesInStock = "", string OtherCodes = "");
+/// <summary>
+/// İhtiyaç listesindeki bir satır. Tedarikçi, parçanın kodu olan tedarikçiler arasından seçilir (Özdisan, LCSC…):
+/// parça yalnızca o tedarikçinin sepetine girer, iki sepete birden girip iki kez alınmaz.
+/// </summary>
+public sealed partial class RequirementRow : ObservableObject
+{
+    public RequirementRow(Core.Bom.Part part, SupplierCode? purchase)
+    {
+        Part = part;
+        SupplierOptions = part.AllSupplierCodes.Select(c => c.Supplier).ToList();
+        _supplier = purchase?.Supplier;
+    }
+
+    internal Core.Bom.Part Part { get; }
+
+    public string Value => Part.Value;
+    public string Package => Part.Package;
+    public string Manufacturer => Part.Manufacturer;
+    public int Moq => Part.MinimumOrderQuantity;
+    public int Multiple => Part.OrderMultiple;
+
+    /// <summary>Parçanın kodu olan tedarikçiler: önce Özdisan (kodu varsa), sonra diğerleri girildiği sırayla.</summary>
+    public IReadOnlyList<string> SupplierOptions { get; }
+
+    /// <summary>Birden çok tedarikçide kodu var: seçim kutusu gösterilir.</summary>
+    public bool CanChooseSupplier => SupplierOptions.Count > 1;
+
+    /// <summary>Tek tedarikçide kodu var: yalnızca adı gösterilir.</summary>
+    public bool HasSingleSupplier => SupplierOptions.Count == 1;
+
+    /// <summary>Hiçbir tedarikçide kodu yok: hiçbir sepete girmez.</summary>
+    public bool HasNoCode => SupplierOptions.Count == 0;
+
+    /// <summary>Parçanın alınacağı tedarikçi.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Code), nameof(OtherCodes))]
+    private string? _supplier;
+
+    /// <summary>Seçili tedarikçideki sipariş kodu.</summary>
+    public string Code => Supplier is null ? "" : Part.CodeFor(Supplier);
+
+    /// <summary>Seçili tedarikçi dışındaki kodlar.</summary>
+    public string OtherCodes => PurchaseSuppliers.OtherCodes(Part, Supplier is null ? null : new SupplierCode(Supplier, Code));
+
+    public int Gross { get; init; }
+    public int Stock { get; init; }
+    public int Reserved { get; init; }
+    public int Available { get; init; }
+    public int Net { get; init; }
+    public int ToBuy { get; init; }
+    public int Excess { get; init; }
+    public string UnitPrice { get; init; } = "";
+    public string Amount { get; init; } = "";
+    public string UsedIn { get; init; } = "";
+    public bool CoveredByStock { get; init; }
+    public bool HasExcess { get; init; }
+    public bool IsNegativeAvailable { get; init; }
+    public string AlternativesInStock { get; init; } = "";
+}
 
 /// <summary>
 /// "Malzeme İhtiyacı" sayfası (prompt.md bölüm 13–14). Kaynak: tek ürün × adet ya da bir/birden çok teklif.
@@ -45,6 +98,7 @@ public sealed partial class RequirementsPageViewModel : PageViewModel
     private readonly IFilePickerService _files;
     private readonly IDialogService _dialogs;
     private readonly TimeProvider _clock;
+    private readonly PurchaseSuppliers _purchase = new();
     private RequirementResult? _result;
     private bool _isRebuildingChoices;
     private bool _suppressRecalculate;
@@ -128,13 +182,20 @@ public sealed partial class RequirementsPageViewModel : PageViewModel
     /// <summary>Uyarılar (fiyatsız alım, kodu olmayan parça). Boşsa gösterilmez.</summary>
     [ObservableProperty] private string? _warning;
 
+    /// <summary>Alınacakların tedarikçilere dağılımı: "Alınacak: Özdisan 30 · LCSC 4 · kodsuz 2".</summary>
+    [ObservableProperty] private string _supplierSplitText = "";
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ExportCartCsvCommand), nameof(ExportCartExcelCommand), nameof(MarkPurchasedCommand))]
     private bool _hasPurchases;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ExportListCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ExportListCommand), nameof(AssignAllToCartSupplierCommand))]
     private bool _hasLines;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ResetSuppliersCommand))]
+    private bool _hasSupplierChoices;
 
     public bool HasUnmatched => Unmatched.Count > 0;
 
@@ -148,13 +209,29 @@ public sealed partial class RequirementsPageViewModel : PageViewModel
     /// <summary>Sepet çıktısının tedarikçileri: Özdisan + parçaların tedarikçi kodlarında geçenler (LCSC, Mouser…).</summary>
     public ObservableCollection<string> CartSuppliers { get; } = [SupplierCodeList.Ozdisan];
 
-    /// <summary>Sepete hangi tedarikçinin kodları yazılacak.</summary>
+    /// <summary>Hangi tedarikçinin sepeti çıkarılacak: o tedarikçiye düşen satırlar, oradaki kodlarıyla.</summary>
     [ObservableProperty] private string _cartSupplier = SupplierCodeList.Ozdisan;
 
     /// <summary>Liste yeniden kurulurken ComboBox seçimi bir an null yapar; o anda Özdisan varsayılır.</summary>
     private string Supplier => string.IsNullOrWhiteSpace(CartSupplier) ? SupplierCodeList.Ozdisan : CartSupplier;
 
-    partial void OnCartSupplierChanged(string value) => RefreshWarnings();
+    /// <summary>Bu tedarikçide kodu olan tüm satırları ona atar (ör. siparişin tamamını LCSC'den vermek için).</summary>
+    [RelayCommand(CanExecute = nameof(HasLines))]
+    private void AssignAllToCartSupplier()
+    {
+        var assigned = _purchase.ChooseAll(_result!.Lines.Select(l => l.Part), Supplier);
+        SyncRowSuppliers();
+        if (assigned == 0)
+            _dialogs.ShowInfo("Tedarikçi atama", $"Listedeki parçaların hiçbirinin {Supplier} kodu yok.");
+    }
+
+    /// <summary>Elle seçimleri siler: her parça varsayılan tedarikçisine döner (maliyet tedarikçisi → Özdisan → ilk kod).</summary>
+    [RelayCommand(CanExecute = nameof(HasSupplierChoices))]
+    private void ResetSuppliers()
+    {
+        _purchase.Reset();
+        SyncRowSuppliers();
+    }
 
     private void RebuildCartSuppliers()
     {
@@ -177,7 +254,7 @@ public sealed partial class RequirementsPageViewModel : PageViewModel
     [RelayCommand(CanExecute = nameof(HasPurchases))]
     private void ExportCartCsv()
     {
-        var cart = SupplierCart.From(_result!.Lines, Supplier);
+        if (CartForExport() is not { } cart) return;
         var path = _files.SaveFile($"{Supplier} sepeti (CSV)", "CSV dosyası (*.csv)|*.csv", $"{FileSlug(Supplier)}-sepet-{Stamp()}.csv");
         if (path is null) return;
         if (!TryWrite(() => File.WriteAllText(path, cart.ToCsv(_inventory.CartFormat), SupplierCart.Encoding))) return;
@@ -187,11 +264,23 @@ public sealed partial class RequirementsPageViewModel : PageViewModel
     [RelayCommand(CanExecute = nameof(HasPurchases))]
     private void ExportCartExcel()
     {
-        var cart = SupplierCart.From(_result!.Lines, Supplier);
+        if (CartForExport() is not { } cart) return;
         var path = _files.SaveFile($"{Supplier} sepeti (Excel)", "Excel dosyası (*.xlsx)|*.xlsx", $"{FileSlug(Supplier)}-sepet-{Stamp()}.xlsx");
         if (path is null) return;
         if (!TryWrite(() => _exporter.ExportCart(path, cart, _inventory.CartFormat))) return;
         ReportCart(cart, path);
+    }
+
+    /// <summary>Seçili tedarikçinin sepeti; o tedarikçiye düşen kalem yoksa nedeni söylenir ve null döner (boş dosya yazılmaz).</summary>
+    private SupplierCart? CartForExport()
+    {
+        var cart = SupplierCart.From(_result!.Lines, Supplier, _purchase);
+        if (cart.Items.Count > 0) return cart;
+        var elsewhere = cart.OtherSuppliers.Count == 0 ? "" : $"\n\nAlınacaklar şu tedarikçilere düşüyor: {Split(cart.OtherSuppliers)}.";
+        _dialogs.ShowInfo($"{cart.Supplier} sepeti",
+            $"{cart.Supplier} tedarikçisine düşen alınacak kalem yok.{elsewhere}\n\n" +
+            $"Bir parçayı buradan almak için listedeki 'Tedarikçi' sütununu değiştirin ya da sepet tedarikçisini seçip 'Kodu olanları buna ata'ya basın.");
+        return null;
     }
 
     [RelayCommand(CanExecute = nameof(HasLines))]
@@ -199,7 +288,7 @@ public sealed partial class RequirementsPageViewModel : PageViewModel
     {
         var path = _files.SaveFile("Malzeme ihtiyacı (Excel)", "Excel dosyası (*.xlsx)|*.xlsx", $"malzeme-ihtiyaci-{Stamp()}.xlsx");
         if (path is null) return;
-        if (TryWrite(() => _exporter.ExportList(path, _result!, SourceDescription)))
+        if (TryWrite(() => _exporter.ExportList(path, _result!, SourceDescription, _purchase)))
             _dialogs.ShowInfo("Dışa aktarıldı", $"Liste kaydedildi:\n{path}");
     }
 
@@ -265,18 +354,30 @@ public sealed partial class RequirementsPageViewModel : PageViewModel
 
     private void Show(RequirementResult r)
     {
+        foreach (var row in Lines) row.PropertyChanged -= OnRowChanged;
         Lines.Clear();
         var stock = _planner.StockStatus();
         foreach (var l in r.Lines)
         {
-            Lines.Add(new RequirementRow(
-                l.Part.OzdisanCode, l.Part.Value, l.Part.Package, l.Part.Manufacturer,
-                l.Gross, l.Stock, l.Reserved, l.Available, l.Net, l.Part.MinimumOrderQuantity, l.Part.OrderMultiple,
-                l.ToBuy, l.Excess,
-                l.UnitPrice is { } p ? TrFormat.Money(p) : "fiyat yok",
-                TrFormat.Money(l.Amount), string.Join(", ", l.UsedIn),
-                l.CoveredByStock, l.ToBuy > l.Net, l.Available < 0,
-                l.Net > 0 ? AlternativesInStock(l.Part, stock) : "", l.Part.SupplierCodes.ToString()));
+            var row = new RequirementRow(l.Part, _purchase.For(l.Part))
+            {
+                Gross = l.Gross,
+                Stock = l.Stock,
+                Reserved = l.Reserved,
+                Available = l.Available,
+                Net = l.Net,
+                ToBuy = l.ToBuy,
+                Excess = l.Excess,
+                UnitPrice = l.UnitPrice is { } p ? TrFormat.Money(p) : "fiyat yok",
+                Amount = TrFormat.Money(l.Amount),
+                UsedIn = string.Join(", ", l.UsedIn),
+                CoveredByStock = l.CoveredByStock,
+                HasExcess = l.ToBuy > l.Net,
+                IsNegativeAvailable = l.Available < 0,
+                AlternativesInStock = l.Net > 0 ? AlternativesInStock(l.Part, stock) : "",
+            };
+            row.PropertyChanged += OnRowChanged;
+            Lines.Add(row);
         }
 
         Unmatched.Clear();
@@ -296,16 +397,47 @@ public sealed partial class RequirementsPageViewModel : PageViewModel
         RefreshWarnings();
     }
 
+    /// <summary>Satırda tedarikçi değişti: seçim saklanır (liste yeniden hesaplansa da korunur), dağılım ve uyarılar yenilenir.</summary>
+    private void OnRowChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(RequirementRow.Supplier)) return;
+        if (sender is not RequirementRow { Supplier: { } supplier } row) return;   // ComboBox yeniden kurulurken bir an null
+        _purchase.Choose(row.Part, supplier);
+        RefreshWarnings();
+    }
+
+    /// <summary>Toplu atama / sıfırlama sonrası satırların seçimini <see cref="_purchase"/> ile eşitler.</summary>
+    private void SyncRowSuppliers()
+    {
+        foreach (var row in Lines) row.Supplier = _purchase.For(row.Part)?.Supplier;
+        RefreshWarnings();
+    }
+
     private void RefreshWarnings()
     {
-        if (_result is not { } r) { Warning = null; return; }
+        HasSupplierChoices = _purchase.HasChoices;
+        if (_result is not { } r) { Warning = null; SupplierSplitText = ""; return; }
+
+        var buying = r.Lines.Where(l => l.ToBuy > 0).Select(l => _purchase.For(l.Part)).ToList();
+        var withoutCode = buying.Count(c => c is null);
+        var split = Split(buying.OfType<SupplierCode>()
+            .GroupBy(c => c.Supplier.ToUpper(TrFormat.Culture))
+            .Select(g => (g.First().Supplier, g.Count()))
+            .OrderByDescending(x => x.Item2)
+            .ToList());
+        SupplierSplitText = buying.Count == 0 ? ""
+            : "Alınacaklar: " + split + (withoutCode > 0 ? (split.Length > 0 ? " · " : "") + $"kodsuz {withoutCode}" : "");
+
         var warnings = new List<string>();
         if (r.UnpricedPurchaseCount > 0) warnings.Add($"{r.UnpricedPurchaseCount} alınacak parçanın fiyatı yok; tutar eksik.");
-        var withoutCode = r.Lines.Count(l => l.ToBuy > 0 && l.Part.CodeFor(Supplier).Length == 0);
-        if (withoutCode > 0) warnings.Add($"{withoutCode} alınacak parçanın {Supplier} kodu yok; sepete girmez, ayrıca listelenir.");
+        if (withoutCode > 0) warnings.Add($"{withoutCode} alınacak parçanın hiçbir tedarikçide kodu yok (Özdisan ya da diğer); hiçbir sepete girmez, ayrıca listelenir.");
         if (r.Unmatched.Count > 0) warnings.Add($"{r.Unmatched.Count} BOM satırının parça kaydı yok; ihtiyacı hesaplanamadı (aşağıda).");
         Warning = warnings.Count == 0 ? null : string.Join(" ", warnings);
     }
+
+    /// <summary>"Özdisan 30 · LCSC 4".</summary>
+    private static string Split(IEnumerable<(string Supplier, int Items)> counts) =>
+        string.Join(" · ", counts.Select(c => $"{c.Supplier} {c.Items}"));
 
     private void RebuildProductOptions()
     {
@@ -360,8 +492,10 @@ public sealed partial class RequirementsPageViewModel : PageViewModel
     private void ReportCart(SupplierCart cart, string path)
     {
         var message = $"{cart.Items.Count} kalem sepete yazıldı:\n{path}";
+        if (cart.OtherSuppliers.Count > 0)
+            message += $"\n\nBaşka tedarikçiye düşen kalemler (kendi sepetlerinde): {Split(cart.OtherSuppliers)}.";
         if (cart.WithoutCode.Count > 0)
-            message += $"\n\n{cart.Supplier} kodu olmadığı için sepete girmeyen {cart.WithoutCode.Count} parça:\n" +
+            message += $"\n\nHiçbir tedarikçide kodu olmadığı için sepete girmeyen {cart.WithoutCode.Count} parça:\n" +
                        string.Join("\n", cart.WithoutCode.Take(15).Select(l => $"• {l.Part.Value} ({l.Part.Package}) × {l.ToBuy}"));
         _dialogs.ShowInfo($"{cart.Supplier} sepeti", message);
     }

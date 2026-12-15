@@ -70,10 +70,28 @@ public sealed class SupplierCodeTests : IDisposable
     }
 
     [Fact]
-    public void Sepet_SecilenTedarikcininKodlariyla_KoduOlmayanAyri()
+    public void SatinAlmaTedarikcisi_MaliyetTedarikcisi_SonraOzdisan_SonraIlkKod()
     {
-        var withBoth = new Part { Value = "1K", Package = "R_0805", UnitPrice = 0.1m, OzdisanCode = "OZ-1K", SupplierCodes = SupplierCodeList.ParseOrEmpty("LCSC: C21190") };
-        var onlyOz = new Part { Value = "2K", Package = "R_0805", UnitPrice = 0.1m, OzdisanCode = "OZ-2K" };
+        var both = new Part { Value = "1K", OzdisanCode = "OZ-1K", SupplierCodes = SupplierCodeList.ParseOrEmpty("LCSC: C1; Mouser: M1") };
+        Assert.Equal(["Özdisan", "LCSC", "Mouser"], both.AllSupplierCodes.Select(c => c.Supplier));
+        Assert.Equal(new SupplierCode("Özdisan", "OZ-1K"), both.DefaultPurchaseCode);                    // Özdisan önce
+        Assert.Equal(new SupplierCode("Mouser", "M1"), (both with { CostSupplier = "mouser" }).DefaultPurchaseCode);  // maliyet tedarikçisi
+        Assert.Equal("OZ-1K", (both with { CostSupplier = "Farnell" }).DefaultPurchaseCode!.Code);       // orada kodu yok → Özdisan
+
+        var noOzdisan = new Part { Value = "53.6k", SupplierCodes = SupplierCodeList.ParseOrEmpty("LCSC: C204566; Elektromall: CR0805") };
+        Assert.Equal(new SupplierCode("LCSC", "C204566"), noOzdisan.DefaultPurchaseCode);                // Özdisan kodu yok → ilk kod
+        Assert.Equal("Özdisan: OZ-1K; Mouser: M1", PurchaseSuppliers.OtherCodes(both, new SupplierCode("LCSC", "C1")));
+
+        Assert.Null(new Part { Value = "TP" }.DefaultPurchaseCode);
+        Assert.Empty(new Part { Value = "TP", OzdisanCode = "  " }.AllSupplierCodes);
+    }
+
+    [Fact]
+    public void Sepet_HerParcaTekTedarikciye_IkiSepeteBirdenGirmez()
+    {
+        var both = new Part { Value = "1K", Package = "R_0805", UnitPrice = 0.1m, OzdisanCode = "OZ-1K", SupplierCodes = SupplierCodeList.ParseOrEmpty("LCSC: C21190") };
+        var onlyLcsc = new Part { Value = "2K", Package = "R_0805", UnitPrice = 0.1m, SupplierCodes = SupplierCodeList.ParseOrEmpty("LCSC: C2K") };
+        var noCode = new Part { Value = "3K", Package = "R_0805", UnitPrice = 0.1m };
         var product = new Product
         {
             Inputs = P10,
@@ -81,19 +99,69 @@ public sealed class SupplierCodeTests : IDisposable
             [
                 new BomLine { Ref = "R1", Value = "1K", Footprint = "R_0805_2012Metric", QuantityPerBoard = 3 },
                 new BomLine { Ref = "R2", Value = "2K", Footprint = "R_0805_2012Metric", QuantityPerBoard = 1 },
+                new BomLine { Ref = "R3", Value = "3K", Footprint = "R_0805_2012Metric", QuantityPerBoard = 1 },
             ],
         };
-        var result = MaterialRequirementService.Calculate([new Demand(product, 10)], new PartCatalog([withBoth, onlyOz]),
+        var result = MaterialRequirementService.Calculate([new Demand(product, 10)], new PartCatalog([both, onlyLcsc, noCode]),
             new Dictionary<Guid, int>(), new Dictionary<Guid, IReadOnlyDictionary<Guid, int>>(), Defaults);
 
-        var lcsc = SupplierCart.From(result.Lines, "LCSC");
-        Assert.Equal("LCSC", lcsc.Supplier);
-        Assert.Equal([new CartItem("C21190", 30)], lcsc.Items);
-        Assert.Equal(onlyOz.Id, Assert.Single(lcsc.WithoutCode).Part.Id);
+        // Varsayılan: iki kodlu parça Özdisan'a, yalnız LCSC kodlu parça LCSC'ye düşer; hiçbiri iki sepette birden yok.
+        var oz = SupplierCart.From(result.Lines);
+        Assert.Equal([new CartItem("OZ-1K", 30)], oz.Items);
+        Assert.Equal([("LCSC", 1)], oz.OtherSuppliers);
+        Assert.Equal(noCode.Id, Assert.Single(oz.WithoutCode).Part.Id);
 
-        var oz = SupplierCart.From(result.Lines);                                   // varsayılan Özdisan (eski davranış)
-        Assert.Equal(["OZ-1K", "OZ-2K"], oz.Items.Select(i => i.Code).Order());
-        Assert.Empty(oz.WithoutCode);
+        var lcsc = SupplierCart.From(result.Lines, "lcsc");
+        Assert.Equal([new CartItem("C2K", 10)], lcsc.Items);
+        Assert.Equal([("Özdisan", 1)], lcsc.OtherSuppliers);
+
+        // Elle seçim: iki kodlu parça LCSC'ye alınır → Özdisan sepetinden çıkar.
+        var choice = new PurchaseSuppliers();
+        Assert.True(choice.Choose(both, "LCSC"));
+        Assert.False(choice.Choose(onlyLcsc, "Özdisan"));                         // orada kodu yok: değişmez
+        Assert.Equal(["C21190", "C2K"], SupplierCart.From(result.Lines, "LCSC", choice).Items.Select(i => i.Code).Order());
+        Assert.Empty(SupplierCart.From(result.Lines, "Özdisan", choice).Items);
+
+        Assert.True(choice.Choose(both, "Özdisan"));                              // varsayılana dönen seçim saklanmaz
+        Assert.False(choice.HasChoices);
+        Assert.Equal(2, choice.ChooseAll(result.Lines.Select(l => l.Part), "LCSC"));
+        Assert.Equal("LCSC", choice.For(both)!.Supplier);
+        choice.Reset();
+        Assert.Equal("Özdisan", choice.For(both)!.Supplier);
+    }
+
+    [Fact]
+    public void IhtiyacListesiExcel_TedarikciVeSiparisKoduSutunlari()
+    {
+        var onlyLcsc = new Part { Value = "2K", Package = "R_0805", UnitPrice = 0.1m, SupplierCodes = SupplierCodeList.ParseOrEmpty("LCSC: 0042; Mouser: M2") };
+        var noCode = new Part { Value = "3K", Package = "R_0805", UnitPrice = 0.1m };
+        var product = new Product
+        {
+            Inputs = P10,
+            Bom =
+            [
+                new BomLine { Ref = "R2", Value = "2K", Footprint = "R_0805_2012Metric", QuantityPerBoard = 1 },
+                new BomLine { Ref = "R3", Value = "3K", Footprint = "R_0805_2012Metric", QuantityPerBoard = 1 },
+            ],
+        };
+        var result = MaterialRequirementService.Calculate([new Demand(product, 10)], new PartCatalog([onlyLcsc, noCode]),
+            new Dictionary<Guid, int>(), new Dictionary<Guid, IReadOnlyDictionary<Guid, int>>(), Defaults);
+        var xlsx = Path.ChangeExtension(_path, ".xlsx");
+        try
+        {
+            new FiyatHesaplama.Interop.Excel.ClosedXmlRequirementExporter().ExportList(xlsx, result, "test", new PurchaseSuppliers());
+            using var book = new ClosedXML.Excel.XLWorkbook(xlsx);
+            var sheet = book.Worksheet(1);
+            Assert.Equal(("Tedarikçi", "Sipariş kodu", "Value"), (sheet.Cell(3, 1).GetString(), sheet.Cell(3, 2).GetString(), sheet.Cell(3, 3).GetString()));
+            var rows = Enumerable.Range(4, 2).Select(r => (sheet.Cell(r, 1).GetString(), sheet.Cell(r, 2).GetString(), sheet.Cell(r, 3).GetString(),
+                sheet.Cell(r, 18).GetString())).OrderBy(x => x.Item3).ToList();
+            Assert.Equal(("LCSC", "0042", "2K", "Mouser: M2"), rows[0]);           // kod metin olarak: baştaki sıfırlar korunur
+            Assert.Equal(("kod yok", "", "3K", ""), rows[1]);
+        }
+        finally
+        {
+            if (File.Exists(xlsx)) File.Delete(xlsx);
+        }
     }
 
     [Fact]

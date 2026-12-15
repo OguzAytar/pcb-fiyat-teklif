@@ -72,7 +72,7 @@ public sealed class ClosedXmlRequirementExporter : IRequirementExporter
                 missing.Cell(i + 2, 2).Value = l.Part.Package;
                 missing.Cell(i + 2, 3).Value = l.Part.Manufacturer;
                 missing.Cell(i + 2, 4).Value = l.ToBuy;
-                missing.Cell(i + 2, 5).Value = $"{cart.Supplier} kodu yok: sepete eklenmedi";
+                missing.Cell(i + 2, 5).Value = "Hiçbir tedarikçide kodu yok: sepete eklenmedi";
             }
             missing.Columns().AdjustToContents();
         }
@@ -80,14 +80,14 @@ public sealed class ClosedXmlRequirementExporter : IRequirementExporter
         workbook.SaveAs(path);
     }
 
-    public void ExportList(string path, RequirementResult result, string sourceDescription)
+    public void ExportList(string path, RequirementResult result, string sourceDescription, PurchaseSuppliers suppliers)
     {
         using var workbook = new XLWorkbook();
         var sheet = workbook.Worksheets.Add("Malzeme ihtiyacı");
         sheet.Cell(1, 1).Value = $"Malzeme ihtiyacı — {sourceDescription}";
         sheet.Cell(1, 1).Style.Font.Bold = true;
 
-        string[] headers = ["Özdisan kodu", "Value", "Kılıf", "Üretici", "Brüt ihtiyaç", "Stok", "Rezerve", "Kullanılabilir",
+        string[] headers = ["Tedarikçi", "Sipariş kodu", "Value", "Kılıf", "Üretici", "Brüt ihtiyaç", "Stok", "Rezerve", "Kullanılabilir",
             "Net ihtiyaç", "MOQ", "Kat", "Alınacak", "Fazla", "Birim fiyat", "Tutar (KDV hariç)", "Kullanıldığı ürünler",
             "Diğer tedarikçi kodları"];
         const int headerRow = 3;
@@ -97,26 +97,28 @@ public sealed class ClosedXmlRequirementExporter : IRequirementExporter
         var r = headerRow + 1;
         foreach (var l in result.Lines)
         {
-            sheet.Cell(r, 1).SetValue(l.Part.OzdisanCode);
-            sheet.Cell(r, 2).Value = l.Part.Value;
-            sheet.Cell(r, 3).Value = l.Part.Package;
-            sheet.Cell(r, 4).Value = l.Part.Manufacturer;
-            sheet.Cell(r, 5).Value = l.Gross;
-            sheet.Cell(r, 6).Value = l.Stock;
-            sheet.Cell(r, 7).Value = l.Reserved;
-            sheet.Cell(r, 8).Value = l.Available;
-            sheet.Cell(r, 9).Value = l.Net;
-            sheet.Cell(r, 10).Value = l.Part.MinimumOrderQuantity;
-            sheet.Cell(r, 11).Value = l.Part.OrderMultiple;
-            sheet.Cell(r, 12).Value = l.ToBuy;
-            sheet.Cell(r, 13).Value = l.Excess;
-            if (l.UnitPrice is { } price) sheet.Cell(r, 14).Value = price;
-            sheet.Cell(r, 15).Value = l.Amount;
-            sheet.Cell(r, 16).Value = string.Join(", ", l.UsedIn);
-            sheet.Cell(r, 17).SetValue(l.Part.SupplierCodes.ToString());
+            var code = suppliers.For(l.Part);
+            sheet.Cell(r, 1).Value = code?.Supplier ?? "kod yok";
+            sheet.Cell(r, 2).SetValue(code?.Code ?? "");   // metin olarak: baştaki sıfırlar korunur
+            sheet.Cell(r, 3).Value = l.Part.Value;
+            sheet.Cell(r, 4).Value = l.Part.Package;
+            sheet.Cell(r, 5).Value = l.Part.Manufacturer;
+            sheet.Cell(r, 6).Value = l.Gross;
+            sheet.Cell(r, 7).Value = l.Stock;
+            sheet.Cell(r, 8).Value = l.Reserved;
+            sheet.Cell(r, 9).Value = l.Available;
+            sheet.Cell(r, 10).Value = l.Net;
+            sheet.Cell(r, 11).Value = l.Part.MinimumOrderQuantity;
+            sheet.Cell(r, 12).Value = l.Part.OrderMultiple;
+            sheet.Cell(r, 13).Value = l.ToBuy;
+            sheet.Cell(r, 14).Value = l.Excess;
+            if (l.UnitPrice is { } price) sheet.Cell(r, 15).Value = price;
+            sheet.Cell(r, 16).Value = l.Amount;
+            sheet.Cell(r, 17).Value = string.Join(", ", l.UsedIn);
+            sheet.Cell(r, 18).SetValue(PurchaseSuppliers.OtherCodes(l.Part, code));
             r++;
         }
-        sheet.Range(headerRow + 1, 14, Math.Max(r, headerRow + 1), 15).Style.NumberFormat.Format = MoneyFormat;
+        sheet.Range(headerRow + 1, 15, Math.Max(r, headerRow + 1), 16).Style.NumberFormat.Format = MoneyFormat;
 
         r++;
         (string Label, decimal Value)[] totals =
@@ -128,9 +130,9 @@ public sealed class ClosedXmlRequirementExporter : IRequirementExporter
         ];
         foreach (var (label, value) in totals)
         {
-            sheet.Cell(r, 14).Value = label;
-            sheet.Cell(r, 15).Value = value;
-            sheet.Cell(r, 15).Style.NumberFormat.Format = MoneyFormat;
+            sheet.Cell(r, 15).Value = label;
+            sheet.Cell(r, 16).Value = value;
+            sheet.Cell(r, 16).Style.NumberFormat.Format = MoneyFormat;
             r++;
         }
         sheet.Columns().AdjustToContents();
