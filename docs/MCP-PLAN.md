@@ -1,6 +1,6 @@
 # MCP sunucusu planı — yapay zekaların uygulamayı kullanması
 
-Durum: **uygulanıyor** (2026-12-15). Aşama 0–1 bitti.
+Durum: **uygulanıyor** (2026-12-15). Aşama 0–3 bitti (sunucu, 23 araç, testler).
 
 ## 1. Amaç
 
