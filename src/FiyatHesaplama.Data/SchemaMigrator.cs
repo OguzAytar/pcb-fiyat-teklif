@@ -246,6 +246,24 @@ internal static class SchemaMigrator
         ALTER TABLE parts ADD COLUMN value_aliases TEXT NOT NULL DEFAULT '';
         ALTER TABLE parts ADD COLUMN match_any_value INTEGER NOT NULL DEFAULT 0;
         """,
+
+        // 12: Süreçler arası değişiklik sayacı (masaüstü + MCP aynı dosyaya yazar) ve yapay zeka işlem geçmişi.
+        """
+        CREATE TABLE sync_state (
+            writer      TEXT PRIMARY KEY,
+            revision    INTEGER NOT NULL,
+            changed_at  TEXT NOT NULL
+        );
+
+        CREATE TABLE ai_log (
+            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+            at              TEXT NOT NULL,
+            tool            TEXT NOT NULL,
+            arguments_json  TEXT NOT NULL,
+            summary         TEXT NOT NULL,
+            ok              INTEGER NOT NULL
+        );
+        """,
     ];
 
     public static int LatestVersion => Migrations.Length;

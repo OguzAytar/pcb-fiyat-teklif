@@ -35,7 +35,8 @@ public sealed partial class ShellViewModel : ObservableObject, IRecipient<Naviga
         Workspace workspace,
         IPersistenceScheduler persistence,
         IUiDispatcher dispatcher,
-        IMessenger messenger)
+        IMessenger messenger,
+        ExternalChangeWatcher externalChanges)
     {
         Pages = [products, comparison, quotes, requirements, stock, bom, parts, assumptions, import, backups];
         _selectedPage = products;
@@ -50,6 +51,7 @@ public sealed partial class ShellViewModel : ObservableObject, IRecipient<Naviga
 
         messenger.RegisterAll(this);
         persistence.Failed += (_, ex) => dispatcher.Post(() => SaveError = $"Kaydedilemedi: {ex.Message}");
+        externalChanges.Reloaded += (_, text) => ExternalChangeNotice = text;
     }
 
     private readonly Workspace _workspace;
@@ -66,6 +68,13 @@ public sealed partial class ShellViewModel : ObservableObject, IRecipient<Naviga
 
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void DismissSaveError() => SaveError = null;
+
+    /// <summary>Yapay zeka (MCP) veriyi değiştirdi ve ekran yenilendi: ne değiştiğinin kısa özeti. Kullanıcı kapatır.</summary>
+    [ObservableProperty]
+    private string? _externalChangeNotice;
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void DismissExternalChangeNotice() => ExternalChangeNotice = null;
 
     /// <summary>Kur tarihi eşikten eskiyse üst çubuktaki uyarı (bölüm 18); değilse null.</summary>
     [ObservableProperty]

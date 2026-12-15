@@ -22,6 +22,7 @@ using FiyatHesaplama.ViewModels.Products;
 using FiyatHesaplama.ViewModels.Quotes;
 using FiyatHesaplama.ViewModels.Services;
 using FiyatHesaplama.ViewModels.Settings;
+using FiyatHesaplama.Composition;
 using FiyatHesaplama.Wpf.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -48,9 +49,8 @@ public partial class App : Application
             new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(TrFormat.Culture.IetfLanguageTag)));
     }
 
-    /// <summary>Veritabanı: %LOCALAPPDATA%\FiyatHesaplama\fiyat.db</summary>
-    public static string DatabasePath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FiyatHesaplama", "fiyat.db");
+    /// <summary>Veritabanı: %LOCALAPPDATA%\FiyatHesaplama\fiyat.db (FIYAT_DB ile değiştirilebilir).</summary>
+    public static string DatabasePath { get; } = AppPaths.DatabasePath;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -67,6 +67,9 @@ public partial class App : Application
 
             // Açılış yedeği (bölüm 20): saklama sayısı varsayımlardan okunduğu için veri yüklendikten sonra.
             _services.GetRequiredService<BackupsPageViewModel>().RunStartupBackup();
+
+            // Yapay zeka (MCP) aynı veritabanına yazarsa ekran 2 sn içinde yenilenir.
+            _services.GetRequiredService<ExternalChangeWatcher>().Start(TimeSpan.FromSeconds(2));
 
             var window = new MainWindow { DataContext = _services.GetRequiredService<ShellViewModel>() };
             MainWindow = window;
@@ -91,37 +94,10 @@ public partial class App : Application
     {
         var services = new ServiceCollection();
 
-        // Veri ve dış dünya
-        services.AddSingleton(_ =>
-        {
-            var database = new SqliteDatabase(DatabasePath);
-            database.Migrate();
-            return database;
-        });
-        services.AddSingleton<IWorkspaceStore, SqliteWorkspaceStore>();
-        services.AddSingleton<IQuoteStore, SqliteQuoteStore>();
-        services.AddSingleton<IStockStore, SqliteStockStore>();
-        services.AddSingleton<IStockCountReader, ClosedXmlStockCountReader>();
-        services.AddSingleton<IRequirementExporter, ClosedXmlRequirementExporter>();
-        services.AddSingleton<IQuotePdfWriter, QuestPdfQuoteWriter>();
-        services.AddSingleton<IReportWorkbookWriter, ClosedXmlReportWriter>();
-        services.AddSingleton<IWorkbookImporter, ClosedXmlWorkbookImporter>();
-        services.AddSingleton<IExchangeRateStore, SqliteExchangeRateStore>();
-        services.AddSingleton<IBackupService>(sp =>
-            new SqliteBackupService(sp.GetRequiredService<SqliteDatabase>(), sp.GetRequiredService<TimeProvider>()));
-        services.AddSingleton(_ => new System.Net.Http.HttpClient());
-        services.AddSingleton<IExchangeRateSource, TcmbExchangeRateSource>();
-
-        // Uygulama durumu
-        services.AddSingleton(_ => new DebouncedPersistence());
-        services.AddSingleton<IPersistenceScheduler>(sp => sp.GetRequiredService<DebouncedPersistence>());
-        services.AddSingleton<Workspace>();
-        services.AddSingleton<InventoryBook>();
-        services.AddSingleton<QuoteBook>();
-        services.AddSingleton<PartMergeService>();
-        services.AddSingleton<MaterialPlanner>();
+        // Veri, dış dünya ve uygulama durumu (MCP sunucusuyla ortak)
+        services.AddFiyatHesaplamaData(DatabasePath, SqliteDatabase.DesktopWriter);
+        services.AddFiyatHesaplamaState();
         services.AddSingleton<DocumentExports>();
-        services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ProductSelection>();
         services.AddSingleton<IMessenger>(WeakReferenceMessenger.Default);
 

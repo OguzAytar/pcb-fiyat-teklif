@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Ortak kompozisyon: masaüstü uygulaması ve MCP sunucusu aynı depo ve servis kayıtlarını kullanır. -->
+  <ItemGroup>
+    <ProjectReference Include="..\FiyatHesaplama.Core\FiyatHesaplama.Core.csproj" />
+    <ProjectReference Include="..\FiyatHesaplama.Data\FiyatHesaplama.Data.csproj" />
+    <ProjectReference Include="..\FiyatHesaplama.ViewModels\FiyatHesaplama.ViewModels.csproj" />
+    <ProjectReference Include="..\FiyatHesaplama.Interop\FiyatHesaplama.Interop.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.1" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

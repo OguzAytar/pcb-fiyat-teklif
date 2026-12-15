@@ -24,6 +24,7 @@
     <ProjectReference Include="..\..\src\FiyatHesaplama.ViewModels\FiyatHesaplama.ViewModels.csproj" />
     <ProjectReference Include="..\..\src\FiyatHesaplama.Data\FiyatHesaplama.Data.csproj" />
     <ProjectReference Include="..\..\src\FiyatHesaplama.Interop\FiyatHesaplama.Interop.csproj" />
+    <ProjectReference Include="..\..\src\FiyatHesaplama.Composition\FiyatHesaplama.Composition.csproj" />
   </ItemGroup>
 
 </Project>

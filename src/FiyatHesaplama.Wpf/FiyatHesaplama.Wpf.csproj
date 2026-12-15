@@ -5,6 +5,7 @@
     <ProjectReference Include="..\FiyatHesaplama.Data\FiyatHesaplama.Data.csproj" />
     <ProjectReference Include="..\FiyatHesaplama.ViewModels\FiyatHesaplama.ViewModels.csproj" />
     <ProjectReference Include="..\FiyatHesaplama.Interop\FiyatHesaplama.Interop.csproj" />
+    <ProjectReference Include="..\FiyatHesaplama.Composition\FiyatHesaplama.Composition.csproj" />
   </ItemGroup>
 
   <ItemGroup>

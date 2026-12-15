@@ -26,6 +26,16 @@
             </DockPanel>
         </Border>
 
+        <!-- Yapay zeka (MCP) veriyi değiştirdi: ekran yenilendi bilgisi -->
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource SectionBackground}" Padding="12,4"
+                Visibility="{Binding ExternalChangeNotice, Converter={StaticResource EmptyToCollapsed}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Kapat" Command="{Binding DismissExternalChangeNoticeCommand}" Padding="8,0" />
+                <TextBlock Text="{Binding ExternalChangeNotice}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                           ToolTip="{Binding ExternalChangeNotice}" />
+            </DockPanel>
+        </Border>
+
         <!-- Sekmeler: içerik, seçili sayfanın ViewModel türüne göre PageTemplates.xaml'den gelir. -->
         <TabControl ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage}" Padding="0">
             <TabControl.ItemTemplate>

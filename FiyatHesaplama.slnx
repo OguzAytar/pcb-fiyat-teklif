@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/FiyatHesaplama.Composition/FiyatHesaplama.Composition.csproj" />
     <Project Path="src/FiyatHesaplama.Core/FiyatHesaplama.Core.csproj" />
     <Project Path="src/FiyatHesaplama.Data/FiyatHesaplama.Data.csproj" />
     <Project Path="src/FiyatHesaplama.Interop/FiyatHesaplama.Interop.csproj" />

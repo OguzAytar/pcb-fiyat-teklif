@@ -1,6 +1,6 @@
 # MCP sunucusu planı — yapay zekaların uygulamayı kullanması
 
-Durum: **plan** (2026-12-14). Henüz kod yazılmadı. Bu belge bir sonraki oturumda doğrudan uygulanacak şekilde yazıldı.
+Durum: **uygulanıyor** (2026-12-15). Aşama 0–1 bitti.
 
 ## 1. Amaç
 
@@ -158,12 +158,12 @@ Diğer yapay zekalar için aynı metin "sistem talimatı" olarak verilebilir.
 3. **Eşzamanlılık testi**: §4'teki iki bağlantılı senaryo.
 4. **Elle deneme**: Claude Desktop'a bağla, örnek cümlelerle (§1) dene — veritabanı deneme kuralı (yedekle, geri yükle) geçerli.
 
-## 11. Açık kararlar (uygulamadan önce kullanıcıya sorulacak)
+## 11. Kararlar (2026-12-15, kullanıcı)
 
-1. Hangi istemciler: yalnız Claude Desktop/Code mu, Cursor/VS Code da mı? (Bağlantı ekranının düğmeleri.)
-2. Ayrı exe (+~70 MB) mı, tek exe + `--mcp` bayrağı mı? Öneri: **ayrı exe**.
-3. `change_quote_status` ve `delete_part` ilk sürümde olsun mu, yoksa yalnız ekrandan mı? Öneri: **olsun, `confirm` ile**.
-4. Bulut asistanları (HTTPS) ileride gerekli mi? Gerekirse: aynı araç sınıfları + SDK'nın HTTP taşıması + kimlik doğrulama + yerel tünel; ayrı plan.
+1. İstemciler: **Claude Desktop, Claude Code, VS Code** (Cursor yok).
+2. **Ayrı exe** (`PcbFiyatTeklif.Mcp.exe`).
+3. `change_quote_status` ve `delete_part` ilk sürümde **var**, `confirm` ile.
+4. Bulut (HTTPS): **şimdilik gerek yok**; yalnız yerel stdio.
 
 ## 12. Uygulama sırası ve tahmini büyüklük
 
