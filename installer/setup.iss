@@ -13,7 +13,7 @@
 #define AppPublisher "Oğuz Aytar"
 #define AppUrl "https://github.com/OguzAytar/pcb-fiyat-teklif"
 #ifndef AppVersion
-  #define AppVersion "1.1.0"
+  #define AppVersion "1.2.0"
 #endif
 
 [Setup]

@@ -1,6 +1,6 @@
 # MCP sunucusu planı — yapay zekaların uygulamayı kullanması
 
-Durum: **uygulandı** (2026-12-15), sürüm yayını bekliyor. Plandan farklar: ortak kayıtlar ayrı `FiyatHesaplama.Composition` projesinde; ek araç `set_cost_free_lines`; `import_kicad_bom` varsayılanı `dry_run: true`; istemciler Claude Desktop (Store sürümü dahil), Claude Code, VS Code.
+Durum: **uygulandı** (2026-12-15), **1.2.0** ile yayınlandı (2026-12-17; planda 1.3.0 yazıyordu, araya sürüm girmedi). Plandan farklar: ortak kayıtlar ayrı `FiyatHesaplama.Composition` projesinde; ek araç `set_cost_free_lines`; `import_kicad_bom` varsayılanı `dry_run: true`; istemciler Claude Desktop (Store sürümü dahil), Claude Code, VS Code.
 
 ## 1. Amaç
 
@@ -149,7 +149,7 @@ Diğer yapay zekalar için aynı metin "sistem talimatı" olarak verilebilir.
 - `build.ps1`: `dotnet publish src\FiyatHesaplama.Mcp -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true` → `artifacts\publish\PcbFiyatTeklif.Mcp.exe`; zip'e ekle.
 - `installer/setup.iss`: `Source: "..\artifacts\publish\PcbFiyatTeklif.Mcp.exe"; DestDir: "{app}"`.
 - Boyut: ayrı self-contained exe ≈ +70 MB. Azaltma seçenekleri: `PublishTrimmed` (Sqlite/QuestPDF ile dikkat, test şart) ya da çerçeveye bağımlı yayın. İlk sürümde trim yok.
-- Sürüm: MCP sunucusu uygulama sürümünü (`1.3.0`) `serverInfo.version` olarak bildirir.
+- Sürüm: MCP sunucusu uygulama sürümünü (`1.2.0`, derlemedeki Version) `serverInfo.version` olarak bildirir.
 
 ## 10. Test planı
 
@@ -175,6 +175,6 @@ Diğer yapay zekalar için aynı metin "sistem talimatı" olarak verilebilir.
 | 3 | Yazma araçları, `dry_run`/`confirm`, otomatik yedek, `ai_log` yazımı, testler | büyük |
 | 4 | Yapay zeka bağlantısı ekranı + geçmiş listesi | orta |
 | 5 | Skill, README bölümü | küçük |
-| 6 | build.ps1 / setup.iss, uçtan uca test, elle deneme, sürüm 1.3.0 | küçük |
+| 6 | build.ps1 / setup.iss, uçtan uca test, elle deneme, sürüm 1.2.0 | küçük |
 
 Her aşama ayrı commit; her aşama sonunda tam test paketi (`FIYAT_EXCEL=… dotnet test`) geçmeli. 1–2 bitince okuma araçlarıyla erken deneme yapılabilir (yazma yokken risk yok).
