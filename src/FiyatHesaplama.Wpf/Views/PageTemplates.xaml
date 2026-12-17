@@ -1,6 +1,9 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:b="clr-namespace:FiyatHesaplama.Wpf.Behaviors"
                     xmlns:v="clr-namespace:FiyatHesaplama.Wpf.Views"
+                    xmlns:ctl="clr-namespace:FiyatHesaplama.Wpf.Controls"
+                    xmlns:dashboard="clr-namespace:FiyatHesaplama.ViewModels.Dashboard;assembly=FiyatHesaplama.ViewModels"
                     xmlns:products="clr-namespace:FiyatHesaplama.ViewModels.Products;assembly=FiyatHesaplama.ViewModels"
                     xmlns:comparison="clr-namespace:FiyatHesaplama.ViewModels.Comparison;assembly=FiyatHesaplama.ViewModels"
                     xmlns:bom="clr-namespace:FiyatHesaplama.ViewModels.Bom;assembly=FiyatHesaplama.ViewModels"
@@ -16,6 +19,161 @@
         ViewModel türü → View eşlemesi. Sekme içeriği seçili sayfanın türüne göre buradan bulunur.
         Yeni sayfa = bir DataTemplate daha. Basit sayfalar (varsayımlar, içe aktarma) ayrı dosya açmadan burada.
     -->
+    <!-- Genel Bakış: açılış ekranı. Özet kutuları, ürün fiyat çubukları, teklif durumları ve ilgilenilecekler. -->
+    <DataTemplate DataType="{x:Type dashboard:DashboardPageViewModel}">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="12,8,18,12">
+                <UniformGrid Rows="1" Margin="0,0,-12,0">
+                    <ctl:StatTile Label="Etkin ürün" Value="{Binding ProductCountText}" Note="{Binding ProductNote}" Glyph="&#xE8EF;" Tone="violet" />
+                    <ctl:StatTile Label="Açık teklifler (KDV dahil)" Value="{Binding OpenQuoteTotalText}" Note="{Binding OpenQuoteNote}" Glyph="&#xE8A5;" Tone="amber" />
+                    <ctl:StatTile Label="Onaylanan (KDV dahil)" Value="{Binding ApprovedTotalText}" Note="{Binding ApprovedNote}" Glyph="&#xE73E;" Tone="green" />
+                    <ctl:StatTile Label="Parça" Value="{Binding PartCountText}" Note="{Binding PartNote}" Glyph="&#xE950;" Tone="blue" />
+                    <ctl:StatTile Label="USD / TRY" Value="{Binding RateText}" Note="{Binding RateNote}" Glyph="&#xE8AB;">
+                        <ctl:StatTile.Style>
+                            <Style TargetType="ctl:StatTile" BasedOn="{StaticResource {x:Type ctl:StatTile}}">
+                                <Setter Property="Tone" Value="teal" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsRateStale}" Value="True">
+                                        <Setter Property="Tone" Value="rose" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ctl:StatTile.Style>
+                    </ctl:StatTile>
+                </UniformGrid>
+
+                <!-- İlgilenilecekler: yalnızca bir sorun varken görünür; satıra tıklamak ilgili sayfayı açar. -->
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12" Visibility="{Binding HasAlerts, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <TextBlock Text="İlgilenmeniz gerekenler" Style="{StaticResource CardTitle}" />
+                        <ItemsControl ItemsSource="{Binding Alerts}" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding PageType}" Margin="0,0,10,8" Padding="0" HorizontalContentAlignment="Left"
+                                            BorderThickness="0" Width="330"
+                                            Background="{Binding Tone, Converter={StaticResource ToneBrush}, ConverterParameter=Tint}"
+                                            AutomationProperties.Name="{Binding Text}">
+                                        <DockPanel Margin="12,9,12,10" Width="306">
+                                            <Border DockPanel.Dock="Left" Width="8" Height="8" CornerRadius="4" VerticalAlignment="Top" Margin="0,6,10,0"
+                                                    Background="{Binding Tone, Converter={StaticResource ToneBrush}}" />
+                                            <TextBlock DockPanel.Dock="Right" Text="&#xE76C;" FontFamily="{StaticResource IconFont}" FontSize="11"
+                                                       VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{StaticResource MutedForeground}" />
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Text}" FontWeight="SemiBold" TextWrapping="Wrap"
+                                                           Foreground="{Binding Tone, Converter={StaticResource ToneBrush}, ConverterParameter=Text}" />
+                                                <TextBlock Text="{Binding Detail}" Style="{StaticResource Hint}" FontSize="11.5" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.35*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Ürün fiyatları: çubuk = birim fiyat; gri kısmı maliyet, yeşil kısmı kâr. -->
+                    <Border Style="{StaticResource Card}" VerticalAlignment="Top">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,2">
+                                <Button DockPanel.Dock="Right" Content="Ürünleri aç" Command="{Binding OpenProductsCommand}" VerticalAlignment="Top" />
+                                <StackPanel>
+                                    <TextBlock Text="Ürün fiyatları" Style="{StaticResource CardTitle}" Margin="0" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,3,0,10">
+                                        <TextBlock Text="Birim fiyat, KDV dahil" Style="{StaticResource Hint}" FontSize="11.5" />
+                                        <Border Width="10" Height="10" CornerRadius="3" Background="#8A93A8" Margin="14,1,6,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="maliyet" Style="{StaticResource Hint}" FontSize="11.5" />
+                                        <Border Width="10" Height="10" CornerRadius="3" Background="#1FA971" Margin="12,1,6,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="kâr" Style="{StaticResource Hint}" FontSize="11.5" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource Hint}" FontSize="12" Text="Henüz ürün yok. Ürünler ve Hesap sayfasından ekleyin ya da Excel'den içe aktarın."
+                                       Visibility="{Binding HasProducts, Converter={StaticResource EmptyToCollapsed}, ConverterParameter=Invert}" />
+                            <ItemsControl ItemsSource="{Binding Products}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,5">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="170" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="92" />
+                                                <ColumnDefinition Width="62" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Margin="0,0,10,0">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                                                <TextBlock Text="{Binding QuantityText}" Style="{StaticResource Hint}" />
+                                            </StackPanel>
+                                            <ctl:RatioBar Grid.Column="1" Height="14" VerticalAlignment="Center" Radius="5"
+                                                          Ratio="{Binding PriceRatio}" InnerRatio="{Binding CostRatio}"
+                                                          Track="{StaticResource CalculatedBackground}" Fill="#1FA971" InnerFill="#8A93A8" />
+                                            <TextBlock Grid.Column="2" Text="{Binding PriceText}" FontFamily="{StaticResource FigureFont}" FontSize="15"
+                                                       HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="3" Text="{Binding MarginText}" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                       Foreground="{Binding Level, Converter={StaticResource MarginLevelToBrush}}" ToolTip="Efektif marj" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Teklifler: duruma göre dağılım ve son teklifler. -->
+                    <Border Grid.Column="2" Style="{StaticResource Card}" VerticalAlignment="Top">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,10">
+                                <Button DockPanel.Dock="Right" Content="Teklifleri aç" Command="{Binding OpenQuotesCommand}" VerticalAlignment="Top" />
+                                <TextBlock Text="Teklifler" Style="{StaticResource CardTitle}" Margin="0" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource Hint}" FontSize="12" Text="Henüz teklif yok. Teklifler sayfasından ilk teklifi oluşturun."
+                                       Visibility="{Binding HasQuotes, Converter={StaticResource EmptyToCollapsed}, ConverterParameter=Invert}" />
+                            <StackPanel Visibility="{Binding HasQuotes, Converter={StaticResource BoolToVisibility}}">
+                                <ItemsControl ItemsSource="{Binding QuoteStatuses}" Style="{StaticResource SegmentBar}" Height="18" />
+                                <ItemsControl ItemsSource="{Binding QuoteStatuses}" Style="{StaticResource SegmentLegend}" Margin="0,0,0,10" />
+                                <ItemsControl ItemsSource="{Binding RecentQuotes}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,8">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding TotalText}" FontFamily="{StaticResource FigureFont}" FontSize="15"
+                                                               VerticalAlignment="Center" Margin="10,0,0,0" />
+                                                    <StackPanel>
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="{Binding Number}" FontWeight="SemiBold" />
+                                                            <Border Background="{Binding Status, Converter={StaticResource QuoteStatusToBrush}}" CornerRadius="9"
+                                                                    Padding="8,0,8,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding StatusText}" FontSize="11" />
+                                                            </Border>
+                                                        </StackPanel>
+                                                        <TextBlock Style="{StaticResource Hint}" FontSize="11.5" TextTrimming="CharacterEllipsis">
+                                                            <Run Text="{Binding Customer, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding DateText, Mode=OneWay}" />
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </StackPanel>
+        </ScrollViewer>
+    </DataTemplate>
+
     <DataTemplate DataType="{x:Type products:ProductsPageViewModel}">
         <v:ProductsView />
     </DataTemplate>
@@ -40,14 +198,20 @@
 
     <DataTemplate DataType="{x:Type settings:AssumptionsPageViewModel}">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="16" MaxWidth="820" HorizontalAlignment="Left">
-                <TextBlock Text="Genel Varsayımlar" Style="{StaticResource PageTitle}" />
-                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,12"
+            <StackPanel Margin="12,8,12,12" Width="860" HorizontalAlignment="Left">
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                <StackPanel>
+                <TextBlock Text="Hesap varsayımları" Style="{StaticResource CardTitle}" Margin="0,0,0,2" />
+                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10"
                            Text="Bu değerler tüm ürünlerin hesabında kullanılır; değişiklik anında tüm ekranlara yansır." />
-                <ItemsControl ItemsSource="{Binding Inputs}" />
+                <ItemsControl ItemsSource="{Binding Inputs}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
                 <Grid Margin="0,8,0,0">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="230" />
+                        <ColumnDefinition Width="200" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="Marj yöntemi" VerticalAlignment="Center" />
@@ -55,15 +219,20 @@
                               DisplayMemberPath="Name" HorizontalAlignment="Left" MinWidth="380" />
                 </Grid>
 
+                </StackPanel>
+                </Border>
+
                 <!-- Kur (bölüm 18) -->
-                <TextBlock Text="Güncel kur" Style="{StaticResource SectionTitle}" />
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                <StackPanel>
+                <TextBlock Text="Güncel kur" Style="{StaticResource CardTitle}" />
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="{Binding RateDateText}" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,12,0" />
-                    <TextBlock Text="⚠ eski" Foreground="#B26A00" VerticalAlignment="Center" Margin="0,0,12,0"
+                    <TextBlock Text="⚠ eski" Foreground="{StaticResource WarningForeground}" VerticalAlignment="Center" Margin="0,0,12,0"
                                Visibility="{Binding IsRateStale, Converter={StaticResource BoolToVisibility}}" />
                     <ComboBox ItemsSource="{Binding RateKinds}" SelectedItem="{Binding SelectedRateKind}" DisplayMemberPath="Name"
                               MinWidth="150" Margin="0,0,8,0" ToolTip="TCMB bülteninden hangi kur alınsın" />
-                    <Button Content="Kuru güncelle (TCMB)…" Command="{Binding UpdateRateCommand}" Style="{StaticResource ToolbarButton}" />
+                    <Button Content="Kuru güncelle (TCMB)…" b:Ui.Glyph="&#xE72C;" Command="{Binding UpdateRateCommand}" Style="{StaticResource ToolbarButton}" />
                     <TextBlock Text="okunuyor…" Style="{StaticResource Hint}" VerticalAlignment="Center"
                                Visibility="{Binding IsFetchingRate, Converter={StaticResource BoolToVisibility}}" />
                 </StackPanel>
@@ -87,16 +256,30 @@
                     </StackPanel>
                 </Expander>
 
+                </StackPanel>
+                </Border>
+
                 <!-- Uyarı eşikleri ve yedek (bölüm 18, 20) -->
-                <TextBlock Text="Uyarılar ve yedekleme" Style="{StaticResource SectionTitle}" />
-                <ItemsControl ItemsSource="{Binding WarningInputs}" />
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                <StackPanel>
+                <TextBlock Text="Uyarılar ve yedekleme" Style="{StaticResource CardTitle}" />
+                <ItemsControl ItemsSource="{Binding WarningInputs}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+
+                </StackPanel>
+                </Border>
 
                 <!-- Adet–fiyat tablosu (bölüm 15) -->
-                <TextBlock Text="Adet–fiyat tablosu" Style="{StaticResource SectionTitle}" />
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                <StackPanel>
+                <TextBlock Text="Adet–fiyat tablosu" Style="{StaticResource CardTitle}" />
                 <CheckBox Content="Ürün ekranında adet–fiyat tablosunu göster" IsChecked="{Binding ShowQuantityTable}" />
                 <Grid Margin="0,6,0,0">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="230" />
+                        <ColumnDefinition Width="200" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="Adet kademeleri" VerticalAlignment="Center" />
@@ -109,12 +292,17 @@
                 </Grid>
                 <TextBlock Text="Teklifte kademeli fiyat: satırda 'Kademeli' kutusu işaretlenirse müşteri PDF'inde bu kademeler ve satırın kendi adedi gösterilir." Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,0" />
 
+                </StackPanel>
+                </Border>
+
                 <!-- Teklif belgesi (bölüm 11): satıcı bilgileri -->
-                <TextBlock Text="Teklif PDF'i — firma bilgileri" Style="{StaticResource SectionTitle}" />
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                <StackPanel>
+                <TextBlock Text="Teklif PDF'inde firma bilgileri" Style="{StaticResource CardTitle}" Margin="0,0,0,2" />
                 <TextBlock Text="PDF'in başlığında ve altında görünür; boş bırakılan alan basılmaz. Değişiklik alandan çıkınca kaydedilir." Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,6" />
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="230" />
+                        <ColumnDefinition Width="200" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
@@ -138,21 +326,22 @@
                     <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding QuoteFooter}" Width="420" HorizontalAlignment="Left" Margin="0,2"
                              AcceptsReturn="True" TextWrapping="Wrap" MinHeight="52" ToolTip="Ör. ödeme ve teslim koşulları; her teklifin altına yazılır." />
                 </Grid>
+                </StackPanel>
+                </Border>
             </StackPanel>
         </ScrollViewer>
     </DataTemplate>
 
     <DataTemplate DataType="{x:Type backups:BackupsPageViewModel}">
-        <DockPanel Margin="16">
+        <DockPanel Margin="12,8,12,12">
             <StackPanel DockPanel.Dock="Top">
-                <TextBlock Text="Yedekler" Style="{StaticResource PageTitle}" />
                 <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" TextWrapping="Wrap"
                            Text="Her açılışta veri dosyasının tarihli bir yedeği alınır; saklanacak yedek sayısı Genel Varsayımlar'dadır. Geri yüklemeden önce mevcut veri ayrıca yedeklenir." />
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                    <Button Content="Şimdi yedekle" Command="{Binding BackupNowCommand}" Style="{StaticResource ToolbarButton}" />
-                    <Button Content="Yedek klasörünü aç" Command="{Binding OpenFolderCommand}" Style="{StaticResource ToolbarButton}" />
-                    <Button Content="Listeyi yenile" Command="{Binding RefreshListCommand}" Style="{StaticResource ToolbarButton}" />
-                    <Button Content="Seçili yedekten geri yükle…" Command="{Binding RestoreCommand}" Style="{StaticResource ToolbarButton}" />
+                    <Button Content="Şimdi yedekle" b:Ui.Glyph="&#xE74E;" Command="{Binding BackupNowCommand}" Style="{StaticResource PrimaryButton}" />
+                    <Button Content="Yedek klasörünü aç" b:Ui.Glyph="&#xE8DA;" Command="{Binding OpenFolderCommand}" Style="{StaticResource ToolbarButton}" />
+                    <Button Content="Listeyi yenile" b:Ui.Glyph="&#xE72C;" Command="{Binding RefreshListCommand}" Style="{StaticResource ToolbarButton}" />
+                    <Button Content="Seçili yedekten geri yükle…" b:Ui.Glyph="&#xE777;" Command="{Binding RestoreCommand}" Style="{StaticResource ToolbarButton}" />
                 </StackPanel>
                 <TextBlock Text="{Binding Status}" Margin="0,0,0,4" />
                 <TextBlock Text="{Binding Folder}" Style="{StaticResource Hint}" Margin="0,0,0,8" />
@@ -170,13 +359,12 @@
     </DataTemplate>
 
     <DataTemplate DataType="{x:Type import:ImportPageViewModel}">
-        <DockPanel Margin="16">
+        <DockPanel Margin="12,8,12,12">
             <StackPanel DockPanel.Dock="Top">
-                <TextBlock Text="Excel'den İçe Aktar" Style="{StaticResource PageTitle}" />
                 <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10"
                            Text="PCB Fiyat Hesaplama çalışma kitabındaki varsayımlar, ürünler, BOM'lar ve parça veritabanı okunur. Onaylamadan önce uygulamanın Excel ile aynı sonucu verip vermediği aşağıda gösterilir." />
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                    <Button Content="Excel dosyası seç…" Command="{Binding ChooseFileCommand}" Style="{StaticResource ToolbarButton}" />
+                    <Button Content="Excel dosyası seç…" b:Ui.Glyph="&#xE8E5;" Command="{Binding ChooseFileCommand}" Style="{StaticResource PrimaryButton}" />
                     <TextBlock Text="{Binding FilePath}" VerticalAlignment="Center" Style="{StaticResource Hint}" />
                 </StackPanel>
                 <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" Margin="0,0,0,8" />
@@ -184,7 +372,7 @@
 
             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,10,0,0"
                         Visibility="{Binding HasPreview, Converter={StaticResource BoolToVisibility}}">
-                <Button Content="İçe aktar (mevcut verinin yerine geçer)" Command="{Binding ApplyCommand}" Style="{StaticResource ToolbarButton}" />
+                <Button Content="İçe aktar (mevcut verinin yerine geçer)" b:Ui.Glyph="&#xE73E;" Command="{Binding ApplyCommand}" Style="{StaticResource PrimaryButton}" />
                 <TextBlock Text="✔ Tüm sonuçlar Excel ile aynı." Foreground="#1E7E34" FontWeight="SemiBold" VerticalAlignment="Center"
                            Visibility="{Binding AllMatch, Converter={StaticResource BoolToVisibility}}" />
             </StackPanel>
@@ -222,12 +410,13 @@
     </DataTemplate>
 
     <DataTemplate DataType="{x:Type ai:AiConnectionPageViewModel}">
-        <DockPanel Margin="16">
+        <DockPanel Margin="12,8,12,12">
             <StackPanel DockPanel.Dock="Top">
-                <TextBlock Text="Yapay zeka bağlantısı" Style="{StaticResource PageTitle}" />
                 <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8"
                            Text="Claude ve diğer MCP destekleyen yapay zekalar sohbetten parça arayabilir, fiyat hesaplayabilir, teklif hazırlayabilir. Aynı veritabanını kullanırlar: yaptıkları değişiklik birkaç saniye içinde burada görünür. İlk yazmadan önce otomatik yedek alınır; her işlem aşağıdaki geçmişe düşer." />
-                <TextBlock Text="Sunucu" Style="{StaticResource SectionTitle}" Margin="0,4,0,4" />
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                <StackPanel>
+                <TextBlock Text="Sunucu" Style="{StaticResource CardTitle}" Margin="0,0,0,4" />
                 <TextBox Text="{Binding ExeText, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" />
 
                 <TextBlock Text="İstemciler" Style="{StaticResource SectionTitle}" />
@@ -243,7 +432,7 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                <Button Grid.Column="1" Content="Bağla" Command="{Binding ConnectCommand}" Style="{StaticResource ToolbarButton}"
+                                <Button Grid.Column="1" Content="Bağla" b:Ui.Glyph="&#xE71B;" Command="{Binding ConnectCommand}" Style="{StaticResource PrimaryButton}"
                                         ToolTip="Ayar dosyasına 'pcb-fiyat' sunucusunu ekler (önce dosyanın yedeği alınır; diğer sunuculara dokunulmaz)." />
                                 <Button Grid.Column="2" Content="Kaldır" Command="{Binding DisconnectCommand}" Style="{StaticResource ToolbarButton}" />
                                 <Button Grid.Column="3" Content="Klasörü aç" Style="{StaticResource ToolbarButton}"
@@ -268,14 +457,16 @@
 
                 <Expander Header="Diğer istemciler (örnek ayar)" Margin="0,8,0,0">
                     <StackPanel Margin="0,4,0,0">
-                        <Button Content="Örnek ayarı kopyala" Command="{Binding CopyGenericJsonCommand}" Style="{StaticResource ToolbarButton}" HorizontalAlignment="Left" />
+                        <Button Content="Örnek ayarı kopyala" b:Ui.Glyph="&#xE8C8;" Command="{Binding CopyGenericJsonCommand}" Style="{StaticResource ToolbarButton}" HorizontalAlignment="Left" />
                         <TextBox Text="{Binding GenericJson, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" Margin="0,4,0,0" />
                     </StackPanel>
                 </Expander>
 
                 <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Margin="0,8,0,0" FontWeight="SemiBold" />
+                </StackPanel>
+                </Border>
 
-                <DockPanel Margin="0,14,0,6">
+                <DockPanel Margin="0,2,0,6">
                     <Button DockPanel.Dock="Right" Content="Yenile" Command="{Binding RefreshCommand}" Style="{StaticResource ToolbarButton}" />
                     <TextBlock Text="Yapay zeka geçmişi" Style="{StaticResource SectionTitle}" Margin="0" VerticalAlignment="Center" />
                 </DockPanel>

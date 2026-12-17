@@ -70,6 +70,12 @@ public sealed partial class BomPageViewModel : PageViewModel, IRecipient<OpenBom
     private bool _onlyUnpriced;
 
     [ObservableProperty] private string _summaryText = "";
+
+    // Özet kutuları ve eşleşme dağılımı (kart başına malzeme maliyetinin Tam / Yaklaşık / Tahmini payları)
+    [ObservableProperty] private int _lineCount;
+    [ObservableProperty] private int _unpricedCount;
+    [ObservableProperty] private string _pricedTotalText = "0,00";
+    public ObservableCollection<Presentation.ChartSegment> MatchSplit { get; } = [];
     [ObservableProperty] private string? _warning;
 
     partial void OnSelectedProductChanged(ProductOption? value)
@@ -413,6 +419,10 @@ public sealed partial class BomPageViewModel : PageViewModel, IRecipient<OpenBom
         if (product is null)
         {
             SummaryText = "";
+            LineCount = 0;
+            UnpricedCount = 0;
+            PricedTotalText = "0,00";
+            MatchSplit.Clear();
             Warning = null;
             return;
         }
@@ -431,6 +441,15 @@ public sealed partial class BomPageViewModel : PageViewModel, IRecipient<OpenBom
         var s = pricing.Bom.Summary;
         SummaryText = $"Tam {TrFormat.Money(s.ExactTotal)} · Yaklaşık {TrFormat.Money(s.ApproximateTotal)} · " +
                       $"Tahmini {TrFormat.Money(s.EstimatedTotal)} · Fiyatlanan toplam {TrFormat.Money(s.PricedTotal)} TRY/kart (KDV hariç)";
+        LineCount = Lines.Count;
+        UnpricedCount = s.UnpricedCount;
+        PricedTotalText = TrFormat.Money(s.PricedTotal);
+        MatchSplit.Clear();
+        foreach (var segment in Presentation.ChartSegment.Build(
+                     [("Tam", s.ExactTotal, "green"), ("Yaklaşık", s.ApproximateTotal, "amber"), ("Tahmini", s.EstimatedTotal, "blue")],
+                     TrFormat.Money))
+            MatchSplit.Add(segment);
+
         Warning = s.UnpricedCount > 0 ? $"{s.UnpricedCount} satır fiyatsız (\"Yok\"), maliyet eksik olabilir." : null;
 
         if (_workspace.Catalog.DuplicateKeys.Count > 0)

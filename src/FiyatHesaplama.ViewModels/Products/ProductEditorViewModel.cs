@@ -99,6 +99,15 @@ public sealed partial class ProductEditorViewModel : ObservableObject, IDisposab
     [ObservableProperty] private string _minimumMarginPriceText = "—";
     [ObservableProperty] private MarginLevel? _marginLevel;
 
+    // --- Özet şeridi: ekranın cevabı (liste fiyatı, maliyet, sipariş toplamı) ---
+    [ObservableProperty] private string _priceInclVatText = "—";
+    [ObservableProperty] private string _priceExclVatText = "—";
+    [ObservableProperty] private string _unitCostText = "—";
+    [ObservableProperty] private string _orderTotalText = "—";
+
+    /// <summary>Birim satış fiyatının (KDV hariç) nereye gittiği: maliyet kalemleri ve kâr. Oran çubuğu ve açıklaması bundan çizilir.</summary>
+    public ObservableCollection<ChartSegment> CostBreakdown { get; } = [];
+
     /// <summary>Son hesap sonucu (karşılaştırma ve testler için).</summary>
     public ProductPricing? Pricing { get; private set; }
 
@@ -185,6 +194,7 @@ public sealed partial class ProductEditorViewModel : ObservableObject, IDisposab
         Scenarios.Recalculate();                 // BOM, parça fiyatı veya varsayım değişince senaryolar da yenilenir
         Discount.UpdatePrice(pricing.Cost?.PriceInclVat);
         UpdateMargin(pricing.Margin);
+        UpdateSummary(pricing.Cost);
     }
 
     private void RebuildResults(ProductPricing pricing)
@@ -213,6 +223,28 @@ public sealed partial class ProductEditorViewModel : ObservableObject, IDisposab
             QuantityRows.Add(new QuantityRow(r.Quantity, TrFormat.Money(r.UnitCost), TrFormat.Money(r.PriceExclVat),
                 TrFormat.Money(r.PriceInclVat), diff, r.IsOwnQuantity));
         }
+    }
+
+    private void UpdateSummary(CostResult? cost)
+    {
+        PriceInclVatText = cost is null ? "—" : TrFormat.Money(cost.PriceInclVat);
+        PriceExclVatText = cost is null ? "—" : TrFormat.Money(cost.PriceExclVat);
+        UnitCostText = cost is null ? "—" : TrFormat.Money(cost.TotalCost);
+        OrderTotalText = cost is null ? "—" : TrFormat.Money(cost.SalesTotalInclVat);
+
+        CostBreakdown.Clear();
+        if (cost is null) return;
+        foreach (var segment in ChartSegment.Build(
+                 [
+                     ("Malzeme", cost.CostMaterial + cost.CostMaterialShippingSpread, "material"),
+                     ("PCB", cost.CostPcb + cost.CostPcbFixedAndShippingSpread, "pcb"),
+                     ("Montaj", cost.CostAssembly, "labor"),
+                     ("Test", cost.CostTest, "test"),
+                     ("Ambalaj ve kargo", cost.CostPackaging, "pack"),
+                     ("Görünmeyen gider", cost.HiddenCost, "hidden"),
+                     ("Kâr", cost.PriceExclVat - cost.TotalCost, "profit"),
+                 ], TrFormat.Money))
+            CostBreakdown.Add(segment);
     }
 
     private void UpdateMargin(MarginResult? m)

@@ -3,6 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:b="clr-namespace:FiyatHesaplama.Wpf.Behaviors"
+             xmlns:ctl="clr-namespace:FiyatHesaplama.Wpf.Controls"
              xmlns:vm="clr-namespace:FiyatHesaplama.ViewModels.Inventory;assembly=FiyatHesaplama.ViewModels"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:RequirementsPageViewModel}">
     <UserControl.Resources>
@@ -37,13 +39,14 @@
 
     <Grid Margin="12">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="270" />
+            <ColumnDefinition Width="290" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
         <!-- Sol: kaynak seçimi -->
-        <DockPanel Margin="0,0,12,0">
-            <TextBlock DockPanel.Dock="Top" Text="Kaynak" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+        <Border Style="{StaticResource Card}" Margin="0,0,12,8">
+        <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="Kaynak" Style="{StaticResource CardTitle}" />
             <RadioButton DockPanel.Dock="Top" Content="Tek ürün × adet" IsChecked="{Binding IsProductMode}" GroupName="Source" />
             <StackPanel DockPanel.Dock="Top" Margin="24,4,0,10" IsEnabled="{Binding IsProductMode}">
                 <ComboBox ItemsSource="{Binding ProductOptions}" SelectedItem="{Binding SelectedProduct}" />
@@ -55,15 +58,15 @@
 
             <RadioButton DockPanel.Dock="Top" Content="Teklifler" IsChecked="{Binding IsQuoteMode}" GroupName="Source" />
             <Button DockPanel.Dock="Top" Content="Onaylanmış tüm teklifler" Command="{Binding SelectApprovedQuotesCommand}"
-                    Margin="24,6,0,6" HorizontalAlignment="Left" Padding="10,3" />
+                    Margin="24,6,0,6" HorizontalAlignment="Left" />
             <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="24,0,0,6"
                        Text="Seçilen onaylı tekliflerin kendi rezervasyonu stoktan düşülmez (çift sayılmaz)." />
-            <ListBox ItemsSource="{Binding QuoteChoices}" Margin="24,0,0,0">
+            <ListBox ItemsSource="{Binding QuoteChoices}" Margin="24,0,0,0" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                 <ListBox.ItemTemplate>
                     <DataTemplate DataType="{x:Type vm:QuoteChoice}">
                         <CheckBox IsChecked="{Binding IsSelected}">
                             <StackPanel>
-                                <TextBlock Text="{Binding Title}" />
+                                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
                                 <TextBlock Text="{Binding StatusText}" Style="{StaticResource Hint}" />
                             </StackPanel>
                         </CheckBox>
@@ -71,14 +74,18 @@
                 </ListBox.ItemTemplate>
             </ListBox>
         </DockPanel>
+        </Border>
 
         <!-- Sağ: sonuç -->
-        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
-            <StackPanel Margin="0,0,12,0">
-                <TextBlock Style="{StaticResource PageTitle}">
-                    <Run Text="Malzeme ihtiyacı: " /><Run Text="{Binding SourceDescription, Mode=OneWay}" />
-                </TextBlock>
-                <TextBlock Text="{Binding SummaryText}" Style="{StaticResource Hint}" />
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="0,0,18,0">
+                <TextBlock Text="{Binding SourceDescription, Mode=OneWay}" Style="{StaticResource CardTitle}" FontSize="19" Margin="0,2,0,4" />
+                <UniformGrid Rows="1" Margin="0,4,-12,0">
+                    <ctl:StatTile Label="Parça" Value="{Binding LineCount}" Glyph="&#xE950;" Tone="violet" />
+                    <ctl:StatTile Label="Stoktan karşılanan" Value="{Binding CoveredCount}" Glyph="&#xE73E;" Tone="green" />
+                    <ctl:StatTile Label="Alınacak" Value="{Binding ToBuyCount}" Glyph="&#xE7BF;" Tone="amber" />
+                    <ctl:StatTile Label="Satın alma (KDV dahil)" Value="{Binding TotalInclVatText}" Glyph="&#xE8EC;" Tone="blue" />
+                </UniformGrid>
                 <TextBlock Text="{Binding SupplierSplitText}" Style="{StaticResource Hint}" Margin="0,0,0,8"
                            ToolTip="Her parça tek tedarikçiden alınır: listede 'Tedarikçi' sütunundan değiştirilebilir. Sepete yalnızca o tedarikçiye düşen satırlar girer." />
                 <Border Style="{StaticResource WarningBanner}" DataContext="{Binding Warning}">
@@ -120,7 +127,7 @@
                         <DataGridTextColumn Header="Net" Binding="{Binding Net}" Width="50" ElementStyle="{StaticResource MoneyCell}" FontWeight="SemiBold" />
                         <DataGridTextColumn Header="MOQ" Binding="{Binding Moq}" Width="56" ElementStyle="{StaticResource MoneyCell}" />
                         <DataGridTextColumn Header="Kat" Binding="{Binding Multiple}" Width="46" ElementStyle="{StaticResource MoneyCell}" />
-                        <DataGridTemplateColumn Header="Alınacak" Width="74">
+                        <DataGridTemplateColumn Header="Alınacak" Width="74" SortMemberPath="ToBuy" ClipboardContentBinding="{Binding ToBuy}">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate DataType="{x:Type vm:RequirementRow}">
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="4,0">
@@ -148,9 +155,12 @@
                     </DataGrid.Columns>
                 </DataGrid>
 
-                <WrapPanel Margin="0,10,0,0">
+                <WrapPanel Margin="0,12,0,0">
                     <!-- Toplamlar -->
-                    <Grid Width="360" Margin="0,0,32,0">
+                    <Border Style="{StaticResource Card}" Width="400" Margin="0,0,12,12" VerticalAlignment="Top">
+                    <StackPanel>
+                    <TextBlock Text="Toplamlar" Style="{StaticResource CardTitle}" />
+                    <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="130" />
@@ -167,7 +177,7 @@
                         </Border>
                         <TextBlock Grid.Row="1" Text="Satın alma (KDV dahil)" Style="{StaticResource TotalLabel}" FontWeight="SemiBold" />
                         <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource CalculatedValue}" Margin="0,2">
-                            <TextBlock Text="{Binding TotalInclVatText}" TextAlignment="Right" FontWeight="Bold" />
+                            <TextBlock Text="{Binding TotalInclVatText}" TextAlignment="Right" FontFamily="{StaticResource FigureFont}" FontSize="18" FontWeight="SemiBold" />
                         </Border>
                         <TextBlock Grid.Row="2" Text="Kargo (bilgi, eşik altıysa)" Style="{StaticResource TotalLabel}" />
                         <Border Grid.Row="2" Grid.Column="1" Style="{StaticResource CalculatedValue}" Margin="0,2">
@@ -178,9 +188,13 @@
                             <TextBlock Text="{Binding ExcessAmountText}" TextAlignment="Right" />
                         </Border>
                     </Grid>
+                    </StackPanel>
+                    </Border>
 
                     <!-- Eylemler -->
-                    <StackPanel Width="420">
+                    <Border Style="{StaticResource Card}" Width="460" Margin="0,0,0,12" VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Text="Sepet ve satın alma" Style="{StaticResource CardTitle}" />
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                             <TextBlock Text="Sepet tedarikçisi" VerticalAlignment="Center" Margin="0,0,8,0" />
                             <ComboBox ItemsSource="{Binding CartSuppliers}" SelectedItem="{Binding CartSupplier}" Width="170"
@@ -194,14 +208,14 @@
                                     ToolTip="Elle seçimleri siler. Varsayılan: maliyet tedarikçisi, yoksa Özdisan, yoksa parçanın ilk tedarikçi kodu." />
                         </WrapPanel>
                         <WrapPanel>
-                            <Button Content="Sepet (CSV)" Command="{Binding ExportCartCsvCommand}" Style="{StaticResource ToolbarButton}" Margin="0,0,6,6" />
-                            <Button Content="Sepet (Excel)" Command="{Binding ExportCartExcelCommand}" Style="{StaticResource ToolbarButton}" Margin="0,0,6,6" />
-                            <Button Content="Listeyi Excel'e aktar" Command="{Binding ExportListCommand}" Style="{StaticResource ToolbarButton}" Margin="0,0,6,6" />
+                            <Button Content="Sepet (CSV)" b:Ui.Glyph="&#xE7BF;" Command="{Binding ExportCartCsvCommand}" Style="{StaticResource ToolbarButton}" Margin="0,0,6,6" />
+                            <Button Content="Sepet (Excel)" b:Ui.Glyph="&#xE7BF;" Command="{Binding ExportCartExcelCommand}" Style="{StaticResource ToolbarButton}" Margin="0,0,6,6" />
+                            <Button Content="Listeyi Excel'e aktar" b:Ui.Glyph="&#xE9F9;" Command="{Binding ExportListCommand}" Style="{StaticResource ToolbarButton}" Margin="0,0,6,6" />
                         </WrapPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                             <TextBlock Text="Sipariş no" VerticalAlignment="Center" Margin="0,0,8,0" />
                             <TextBox Text="{Binding OrderNumber, UpdateSourceTrigger=PropertyChanged}" Width="150" />
-                            <Button Content="Satın alındı olarak işaretle" Command="{Binding MarkPurchasedCommand}" Style="{StaticResource ToolbarButton}" Margin="8,0,0,0" />
+                            <Button Content="Satın alındı olarak işaretle" b:Ui.Glyph="&#xE73E;" Command="{Binding MarkPurchasedCommand}" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" />
                         </StackPanel>
                         <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
                                    Text="Alınacak adetler için 'Giriş' hareketi yazar (alış fiyatı = birim fiyat). Fazlalar da stoğa girer." />
@@ -226,6 +240,7 @@
                             </Grid>
                         </Expander>
                     </StackPanel>
+                    </Border>
                 </WrapPanel>
 
                 <!-- Eşleşmeyen BOM satırları -->

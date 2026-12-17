@@ -3,14 +3,16 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:b="clr-namespace:FiyatHesaplama.Wpf.Behaviors"
+             xmlns:ctl="clr-namespace:FiyatHesaplama.Wpf.Controls"
              xmlns:vm="clr-namespace:FiyatHesaplama.ViewModels.Quotes;assembly=FiyatHesaplama.ViewModels"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:QuotesPageViewModel}">
     <UserControl.Resources>
         <!-- Durum rozeti: DataContext'te Status ve StatusText olmalı. -->
         <Style x:Key="StatusBadge" TargetType="Border">
             <Setter Property="Background" Value="{Binding Status, Converter={StaticResource QuoteStatusToBrush}}" />
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Padding" Value="8,1" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Padding" Value="9,1,9,2" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
 
@@ -22,29 +24,36 @@
 
     <Grid Margin="12">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="260" />
+            <ColumnDefinition Width="298" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
         <!-- Sol: teklif listesi -->
-        <DockPanel Margin="0,0,12,0">
-            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                <Button Content="Yeni teklif" Command="{Binding NewCommand}" Style="{StaticResource ToolbarButton}" />
-                <Button Content="Kopyala → yeni taslak" Command="{Binding CopyCommand}" Style="{StaticResource ToolbarButton}"
+        <Border Style="{StaticResource Card}" Margin="0,0,12,0" Padding="10,12,10,10">
+        <DockPanel>
+            <WrapPanel DockPanel.Dock="Top" Margin="2,0,0,2">
+                <Button Content="Yeni teklif" b:Ui.Glyph="&#xE710;" Command="{Binding NewCommand}" Style="{StaticResource PrimaryButton}" Margin="0,0,6,6" />
+                <Button Content="Kopyala" b:Ui.Glyph="&#xE8C8;" Command="{Binding CopyCommand}" Style="{StaticResource ToolbarButton}" Margin="0,0,6,6"
                         ToolTip="Seçili teklifi güncel fiyatlarla yeni bir taslak olarak açar." />
-                <Button Content="Sil" Command="{Binding DeleteCommand}" Style="{StaticResource ToolbarButton}" />
+                <Button Content="Sil" b:Ui.Glyph="&#xE74D;" Command="{Binding DeleteCommand}" Style="{StaticResource DangerButton}" Margin="0,0,0,6" />
             </WrapPanel>
-            <TextBox DockPanel.Dock="Top" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6"
-                     ToolTip="Müşteri adı veya teklif no" />
-            <ComboBox DockPanel.Dock="Top" ItemsSource="{Binding StatusFilters}" SelectedItem="{Binding StatusFilter}" Margin="0,0,0,6" />
-            <TextBlock DockPanel.Dock="Top" Text="{Binding CountText}" Style="{StaticResource Hint}" Margin="0,0,0,6" />
+            <Grid DockPanel.Dock="Top" Margin="2,0,2,6">
+                <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" x:Name="SearchBox"
+                         AutomationProperties.Name="Teklif ara" ToolTip="Müşteri adı veya teklif no" />
+                <!-- Kutu boşken ne aranacağını söyleyen soluk yazı -->
+                <TextBlock Text="Müşteri veya teklif no ara" Foreground="{StaticResource MutedForeground}" IsHitTestVisible="False"
+                           VerticalAlignment="Center" Margin="12,0,0,1"
+                           Visibility="{Binding Text, ElementName=SearchBox, Converter={StaticResource EmptyToCollapsed}, ConverterParameter=Invert}" />
+            </Grid>
+            <ComboBox DockPanel.Dock="Top" ItemsSource="{Binding StatusFilters}" SelectedItem="{Binding StatusFilter}" Margin="2,0,2,6" />
+            <TextBlock DockPanel.Dock="Top" Text="{Binding CountText}" Style="{StaticResource Hint}" Margin="4,0,0,6" />
             <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="0,0,0,8"
                        Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}"
                        Text="Henüz teklif yok. 'Yeni teklif' ile birden çok ürünü farklı adetlerle tek teklifte toplayabilirsiniz." />
-            <ListBox ItemsSource="{Binding Quotes}" SelectedItem="{Binding SelectedQuote}">
+            <ListBox ItemsSource="{Binding Quotes}" SelectedItem="{Binding SelectedQuote}" Style="{StaticResource PickList}">
                 <ListBox.ItemTemplate>
                     <DataTemplate DataType="{x:Type vm:QuoteListItem}">
-                        <StackPanel Margin="2,4">
+                        <StackPanel>
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="⚠ " Foreground="{StaticResource WarningBorder}"
                                            Visibility="{Binding HasWarning, Converter={StaticResource BoolToVisibility}}" />
@@ -60,33 +69,44 @@
                 </ListBox.ItemTemplate>
             </ListBox>
         </DockPanel>
+        </Border>
 
         <!-- Sağ: seçili teklif -->
-        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                       DataContext="{Binding Editor}"
                       Visibility="{Binding Converter={StaticResource EmptyToCollapsed}}">
-            <StackPanel d:DataContext="{d:DesignInstance vm:QuoteEditorViewModel}" Margin="0,0,12,0">
+            <StackPanel d:DataContext="{d:DesignInstance vm:QuoteEditorViewModel}" Margin="0,0,18,0">
 
-                <!-- Başlık -->
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                    <TextBlock Text="{Binding Number}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <!-- Başlık (dar pencerede alt satıra kayar: sayfa yatay kaymaz, tablolar kendi içinde kayar) -->
+                <WrapPanel Margin="0,0,0,10">
+                    <TextBlock Text="{Binding Number}" FontFamily="{StaticResource DisplayFont}" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" />
                     <Border Style="{StaticResource StatusBadge}" Margin="12,0,0,0">
                         <TextBlock Text="{Binding StatusText}" FontWeight="SemiBold" />
                     </Border>
-                    <Button Content="{Binding NextStepText}" Command="{Binding AdvanceCommand}" Margin="16,0,6,0" Padding="12,4"
+                    <Button Content="{Binding NextStepText}" b:Ui.Glyph="&#xE73E;" Command="{Binding AdvanceCommand}" Style="{StaticResource PrimaryButton}" Margin="16,0,6,0"
                             Visibility="{Binding NextStepText, Converter={StaticResource EmptyToCollapsed}}" />
-                    <Button Content="İptal et" Command="{Binding CancelQuoteCommand}" Padding="12,4"
+                    <Button Content="İptal et" Command="{Binding CancelQuoteCommand}" Style="{StaticResource DangerButton}" Margin="0"
                             Visibility="{Binding CanCancel, Converter={StaticResource BoolToVisibility}}" />
-                    <Button Content="PDF (müşteri)…" Command="{Binding ExportPdfCommand}" Margin="24,0,6,0" Padding="12,4"
+                    <Button Content="PDF (müşteri)…" b:Ui.Glyph="&#xEA90;" Command="{Binding ExportPdfCommand}" Margin="24,0,6,0"
                             ToolTip="Müşteriye gidecek teklif PDF'i. Maliyet ve kâr görünmez." />
-                    <Button Content="Excel (iç)…" Command="{Binding ExportExcelCommand}" Padding="12,4"
+                    <Button Content="Excel (iç)…" b:Ui.Glyph="&#xE9F9;" Command="{Binding ExportExcelCommand}"
                             ToolTip="İç kullanım: maliyet, kâr ve marj sütunlarıyla." />
-                </StackPanel>
+                </WrapPanel>
 
                 <Border Style="{StaticResource InfoBanner}" DataContext="{Binding FrozenInfo}">
                     <TextBlock Text="{Binding}" TextWrapping="Wrap" />
                 </Border>
 
+                <!-- Özet kutuları: teklifin toplamı, maliyeti ve kârı. Maliyet ve kâr müşteriye gösterilmez. -->
+                <UniformGrid Rows="1" Margin="0,0,-12,0">
+                    <ctl:StatTile Label="Genel toplam (KDV dahil)" Value="{Binding GrandTotalInclVatText}" Glyph="&#xE8EC;" Tone="violet"
+                                  Note="{Binding GrandTotalExclVatText, StringFormat=KDV hariç {0}}" />
+                    <ctl:StatTile Label="Toplam maliyet" Value="{Binding TotalCostText}" Glyph="&#xE8EF;" Tone="blue" Note="KDV hariç, iç bilgi" />
+                    <ctl:StatTile Label="Sepet kârı" Value="{Binding ProfitText}" Glyph="&#xE9D2;" Tone="green"
+                                  Note="{Binding ProfitRateText, StringFormat=maliyet üzerinden {0}}" />
+                </UniformGrid>
+
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,10">
                 <Grid MaxWidth="900" HorizontalAlignment="Left">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="110" />
@@ -111,18 +131,21 @@
                     <TextBlock Grid.Row="1" Grid.Column="2" Text="Geçerlilik" VerticalAlignment="Center" Margin="16,0,0,0" />
                     <DatePicker Grid.Row="1" Grid.Column="3" Margin="0,3" SelectedDate="{Binding ValidUntil}" IsEnabled="{Binding IsEditable}" />
                 </Grid>
+                </Border>
 
                 <!-- Satırlar -->
-                <TextBlock Text="Satırlar" Style="{StaticResource SectionTitle}" />
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,8"
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                <StackPanel>
+                <TextBlock Text="Satırlar" Style="{StaticResource CardTitle}" />
+                <WrapPanel Margin="0,0,0,8"
                             Visibility="{Binding IsEditable, Converter={StaticResource BoolToVisibility}}">
                     <ComboBox ItemsSource="{Binding ProductOptions}" SelectedItem="{Binding ProductToAdd}" Width="260" />
                     <TextBlock Text="Adet" VerticalAlignment="Center" Margin="12,0,6,0" />
                     <TextBox DataContext="{Binding AddQuantity}" Style="{StaticResource GridNumericBox}" Width="70" />
-                    <Button Content="Satır ekle" Command="{Binding AddLineCommand}" Style="{StaticResource ToolbarButton}" Margin="8,0,0,0" />
+                    <Button Content="Satır ekle" b:Ui.Glyph="&#xE710;" Command="{Binding AddLineCommand}" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" />
                     <TextBlock Text="Her satır kendi adediyle baştan hesaplanır (PCB sabit gideri ve kargolar satır adedine bölünür)."
                                Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="12,0,0,0" Width="300" />
-                </StackPanel>
+                </WrapPanel>
                 <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" Text="Teklifte henüz satır yok."
                            Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}" />
 
@@ -130,7 +153,7 @@
                           CanUserSortColumns="False" HeadersVisibility="Column" SelectionUnit="FullRow" GridLinesVisibility="Horizontal" CellStyle="{StaticResource SoftSelectionCell}"
                           Visibility="{Binding IsEmpty, Converter={StaticResource EmptyToCollapsed}, ConverterParameter=Invert}">
                     <DataGrid.Columns>
-                        <DataGridTemplateColumn Header="Ürün" Width="190">
+                        <DataGridTemplateColumn Header="Ürün" Width="190" ClipboardContentBinding="{Binding ProductName}">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate DataType="{x:Type vm:QuoteLineViewModel}">
                                     <StackPanel Margin="2">
@@ -145,7 +168,7 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Header="Adet" Width="62">
+                        <DataGridTemplateColumn Header="Adet" Width="62" ClipboardContentBinding="{Binding Quantity.Text}">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate DataType="{x:Type vm:QuoteLineViewModel}">
                                     <TextBox DataContext="{Binding Quantity}" Style="{StaticResource GridNumericBox}" />
@@ -155,21 +178,21 @@
                         <DataGridTextColumn Header="Br. maliyet" Binding="{Binding UnitCostText}" IsReadOnly="True" Width="84" ElementStyle="{StaticResource MoneyCell}" />
                         <DataGridTextColumn Header="Br. KDV hariç" Binding="{Binding UnitPriceExclVatText}" IsReadOnly="True" Width="98" ElementStyle="{StaticResource MoneyCell}" />
                         <DataGridTextColumn Header="Br. KDV dahil" Binding="{Binding UnitPriceInclVatText}" IsReadOnly="True" Width="98" ElementStyle="{StaticResource MoneyCell}" />
-                        <DataGridTemplateColumn Header="İsk. %" Width="58">
+                        <DataGridTemplateColumn Header="İsk. %" Width="58" ClipboardContentBinding="{Binding Discount.Percent.Text}">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate DataType="{x:Type vm:QuoteLineViewModel}">
                                     <TextBox DataContext="{Binding Discount.Percent}" Style="{StaticResource GridNumericBox}" />
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Header="İsk. TL/adet" Width="84">
+                        <DataGridTemplateColumn Header="İsk. TL/adet" Width="84" ClipboardContentBinding="{Binding Discount.Amount.Text}">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate DataType="{x:Type vm:QuoteLineViewModel}">
                                     <TextBox DataContext="{Binding Discount.Amount}" Style="{StaticResource GridNumericBox}" />
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Header="İskontolu br." Width="92">
+                        <DataGridTemplateColumn Header="İskontolu br." Width="92" ClipboardContentBinding="{Binding Discount.DiscountedPrice.Text}">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate DataType="{x:Type vm:QuoteLineViewModel}">
                                     <TextBox DataContext="{Binding Discount.DiscountedPrice}" Style="{StaticResource GridNumericBox}" />
@@ -178,7 +201,7 @@
                         </DataGridTemplateColumn>
                         <DataGridTextColumn Header="Satır toplamı" Binding="{Binding LineTotalText}" IsReadOnly="True" FontWeight="SemiBold" Width="98" ElementStyle="{StaticResource MoneyCell}" />
                         <DataGridTextColumn Header="Satır maliyeti" Binding="{Binding LineCostText}" IsReadOnly="True" Width="92" ElementStyle="{StaticResource MoneyCell}" />
-                        <DataGridTemplateColumn Header="Marj" Width="62">
+                        <DataGridTemplateColumn Header="Marj" Width="62" ClipboardContentBinding="{Binding EffectiveMarginText}">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate DataType="{x:Type vm:QuoteLineViewModel}">
                                     <TextBlock Text="{Binding EffectiveMarginText}" FontWeight="SemiBold" Margin="4,0" VerticalAlignment="Center"
@@ -186,7 +209,7 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Header="Kademeli" Width="84">
+                        <DataGridTemplateColumn Header="Kademeli" Width="84" ClipboardContentBinding="{Binding IncludeTierTable}">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate DataType="{x:Type vm:QuoteLineViewModel}">
                                     <CheckBox IsChecked="{Binding IncludeTierTable, UpdateSourceTrigger=PropertyChanged}"
@@ -196,7 +219,7 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Header="Not" Width="110">
+                        <DataGridTemplateColumn Header="Not" Width="110" ClipboardContentBinding="{Binding Note}">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate DataType="{x:Type vm:QuoteLineViewModel}">
                                     <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="{Binding IsReadOnly}" Style="{StaticResource FormBox}" VerticalAlignment="Center" Margin="2" />
@@ -206,7 +229,7 @@
                         <DataGridTemplateColumn>
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate DataType="{x:Type vm:QuoteLineViewModel}">
-                                    <Button Content="Sil" Padding="8,2" Margin="2"
+                                    <Button Content="Sil" Style="{StaticResource DangerButton}" Padding="8,1" MinHeight="24" Margin="2"
                                             Command="{Binding DataContext.RemoveLineCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                             CommandParameter="{Binding}"
                                             Visibility="{Binding IsReadOnly, Converter={StaticResource EmptyToCollapsed}, ConverterParameter=Invert}" />
@@ -218,9 +241,11 @@
                 <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
                            Visibility="{Binding IsEmpty, Converter={StaticResource EmptyToCollapsed}, ConverterParameter=Invert}"
                            Text="İskonto, iskontolu birim fiyat ve satır toplamı KDV dahildir; maliyetler KDV hariçtir. Satır iskontosunda hangi alana yazarsanız o sabitlenir." />
+                </StackPanel>
+                </Border>
 
                 <!-- Teklife özel alternatif parçalar (seçili satırın ürünü). Müşteri fiyatını değiştirmez. -->
-                <Expander Margin="0,10,0,0" IsExpanded="False" AutomationProperties.Name="Alternatif parçalar (bu teklif)"
+                <Expander Margin="0,0,0,12" IsExpanded="False" AutomationProperties.Name="Alternatif parçalar (bu teklif)"
                           Visibility="{Binding IsEmpty, Converter={StaticResource EmptyToCollapsed}, ConverterParameter=Invert}">
                     <Expander.Header>
                         <StackPanel Orientation="Horizontal">
@@ -250,7 +275,7 @@
                                 <DataGridTextColumn Header="Referanslar" Binding="{Binding Refs}" Width="150" IsReadOnly="True" />
                                 <DataGridTextColumn Header="Üründeki parça" Binding="{Binding BaseTitle}" Width="190" IsReadOnly="True" />
                                 <DataGridTextColumn Header="Gereken" Binding="{Binding Needed}" Width="70" IsReadOnly="True" ElementStyle="{StaticResource MoneyCell}" />
-                                <DataGridTemplateColumn Header="Bu teklifte kullanılacak" Width="*" MinWidth="380">
+                                <DataGridTemplateColumn Header="Bu teklifte kullanılacak" Width="*" MinWidth="380" ClipboardContentBinding="{Binding Selected.OptionText}">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected, UpdateSourceTrigger=PropertyChanged}"
@@ -268,16 +293,19 @@
                 </Expander>
 
                 <!-- Sepet iskontosu ve toplamlar -->
-                <WrapPanel Margin="0,8,0,0">
-                    <StackPanel Width="470" Margin="0,0,32,0">
-                        <TextBlock Text="Sepet geneli iskonto" Style="{StaticResource SectionTitle}" />
+                <WrapPanel>
+                    <Border Style="{StaticResource Card}" Width="438" Margin="0,0,12,12" VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Text="Sepet geneli iskonto" Style="{StaticResource CardTitle}" />
                         <ContentControl Content="{Binding BasketDiscount}" Focusable="False" />
                         <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
                                    Text="Ara toplam (KDV dahil) üzerine uygulanır. 'Hedef genel toplam' yazarsanız indirim ondan hesaplanır." />
                     </StackPanel>
+                    </Border>
 
-                    <StackPanel Width="380">
-                        <TextBlock Text="Toplamlar" Style="{StaticResource SectionTitle}" />
+                    <Border Style="{StaticResource Card}" Width="410" Margin="0,0,0,12" VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Text="Toplamlar" Style="{StaticResource CardTitle}" />
                         <Border Style="{StaticResource WarningBanner}" DataContext="{Binding Warning}">
                             <TextBlock Text="{Binding}" TextWrapping="Wrap" />
                         </Border>
@@ -310,7 +338,7 @@
                             </Border>
                             <TextBlock Grid.Row="3" Text="Genel toplam (KDV dahil)" Style="{StaticResource TotalLabel}" FontWeight="SemiBold" />
                             <Border Grid.Row="3" Grid.Column="1" Style="{StaticResource CalculatedValue}" Margin="0,2">
-                                <TextBlock Text="{Binding GrandTotalInclVatText}" TextAlignment="Right" FontWeight="Bold" FontSize="14">
+                                <TextBlock Text="{Binding GrandTotalInclVatText}" TextAlignment="Right" FontFamily="{StaticResource FigureFont}" FontWeight="SemiBold" FontSize="18">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
                                             <Style.Triggers>
@@ -339,7 +367,11 @@
                                            Foreground="{Binding TotalsLevel, Converter={StaticResource MarginLevelToBrush}}" />
                             </Border>
                         </Grid>
+                        <!-- Genel toplamın (KDV hariç) maliyet ve kâr olarak bölünüşü -->
+                        <ItemsControl ItemsSource="{Binding ProfitSplit}" Style="{StaticResource SegmentBar}" Margin="0,12,0,0" />
+                        <ItemsControl ItemsSource="{Binding ProfitSplit}" Style="{StaticResource SegmentLegend}" />
                     </StackPanel>
+                    </Border>
                 </WrapPanel>
             </StackPanel>
         </ScrollViewer>

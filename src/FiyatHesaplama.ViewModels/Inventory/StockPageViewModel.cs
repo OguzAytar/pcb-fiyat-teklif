@@ -29,6 +29,12 @@ public sealed partial class StockItem(Guid partId) : ObservableObject
 
     /// <summary>Kullanılabilir, kritik seviyenin altında.</summary>
     [ObservableProperty] private bool _isBelowCritical;
+
+    /// <summary>Seviye göstergesi: kullanılabilir adet, kritik seviyenin iki katına oranla (0–1). Kritik seviye yoksa 0.</summary>
+    [ObservableProperty] private double _levelRatio;
+
+    /// <summary>Göstergenin tonu: "none" (kritik seviye tanımsız), "low" (altında), "warn" (1,5 katının altında), "ok".</summary>
+    [ObservableProperty] private string _levelTone = "none";
 }
 
 /// <summary>Hareket geçmişindeki bir satır (salt okunur).</summary>
@@ -105,6 +111,12 @@ public sealed partial class StockPageViewModel : PageViewModel
 
     /// <summary>"118 parça · 3 kritik altı · 1 eksi".</summary>
     [ObservableProperty] private string _countText = "";
+
+    // Özet kutuları: filtreden bağımsız, tüm parçalar üzerinden.
+    [ObservableProperty] private int _partCount;
+    [ObservableProperty] private int _inStockCount;
+    [ObservableProperty] private int _belowCriticalCount;
+    [ObservableProperty] private int _negativeCount;
 
     // ------------------------------------------------------------ seçili parça: kritik seviye ve raf
 
@@ -232,10 +244,16 @@ public sealed partial class StockPageViewModel : PageViewModel
                 CriticalText = part.CriticalLevel?.ToString(TrFormat.Culture) ?? "",
                 IsNegative = s.Available < 0,
                 IsBelowCritical = isBelow,
+                LevelRatio = part.CriticalLevel is > 0 ? Math.Clamp(s.Available / (2.0 * part.CriticalLevel.Value), 0, 1) : 0,
+                LevelTone = part.CriticalLevel is not > 0 ? "none" : isBelow ? "low" : s.Available < 1.5 * part.CriticalLevel.Value ? "warn" : "ok",
             });
         }
 
         CountText = $"{Items.Count} / {_workspace.Parts.Count} parça · {belowCritical} kritik altı · {negative} eksi";
+        PartCount = _workspace.Parts.Count;
+        InStockCount = status.Values.Count(v => v.Stock > 0);
+        BelowCriticalCount = belowCritical;
+        NegativeCount = negative;
         SelectedItem = Items.FirstOrDefault(i => i.PartId == keepId) ?? Items.FirstOrDefault();
         if (SelectedItem?.PartId == keepId) LoadSelectedPart();   // aynı parça: geçmişi yenile
     }

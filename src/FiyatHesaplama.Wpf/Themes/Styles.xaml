@@ -2,21 +2,54 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:c="clr-namespace:FiyatHesaplama.Wpf.Converters"
                     xmlns:b="clr-namespace:FiyatHesaplama.Wpf.Behaviors"
+                    xmlns:ctl="clr-namespace:FiyatHesaplama.Wpf.Controls"
                     xmlns:inf="clr-namespace:FiyatHesaplama.ViewModels.Infrastructure;assembly=FiyatHesaplama.ViewModels"
                     xmlns:shared="clr-namespace:FiyatHesaplama.ViewModels.Shared;assembly=FiyatHesaplama.ViewModels">
 
-    <!-- Renk dili (prompt.md bölüm 9): girdi = mavi, hesaplanan = gri zemin, hata = kırmızı, uyarı = sarı. -->
+    <!-- Tabloların ortak görünümü ve kaydırma çubuğu: aşağıdaki SoftSelectionCell ve görünümlerdeki satır stilleri bunların üzerine kurulur. -->
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Tables.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <!-- ============================================================ Renk ve yazı dili
+         Açık zemin, canlı vurgular. Asıl vurgu mor; özet kutuları ve grafikler ton adlarıyla renklenir (ToneBrushConverter).
+         Anlam renkleri (prompt.md bölüm 9) değişmedi: girdi = mavi, hesaplanan = gri zemin, hata = kırmızı, uyarı = sarı. -->
+    <SolidColorBrush x:Key="RailBrush" Color="#1B1A3A" />
+    <SolidColorBrush x:Key="RailHoverBrush" Color="#2A2856" />
+    <SolidColorBrush x:Key="RailSelectedBrush" Color="#6C5CE7" />
+    <SolidColorBrush x:Key="RailLineBrush" Color="#34325F" />
+    <SolidColorBrush x:Key="RailForeground" Color="#D9D8F0" />
+    <SolidColorBrush x:Key="RailMutedForeground" Color="#8E8CBB" />
+
+    <SolidColorBrush x:Key="PageBackground" Color="#F4F5FA" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="LineBrush" Color="#E2E5EF" />
+    <SolidColorBrush x:Key="ControlLineBrush" Color="#CBD0DE" />
+    <SolidColorBrush x:Key="InkBrush" Color="#1B1D2B" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#6C5CE7" />
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#5B4BD6" />
+    <SolidColorBrush x:Key="AccentPressedBrush" Color="#4A3BBF" />
+    <SolidColorBrush x:Key="AccentTintBrush" Color="#EBE8FD" />
+    <SolidColorBrush x:Key="HoverTintBrush" Color="#F1F1FA" />
+    <SolidColorBrush x:Key="PressedTintBrush" Color="#E4E3F5" />
+
     <SolidColorBrush x:Key="InputForeground" Color="#1F4E9E" />
     <SolidColorBrush x:Key="InputBorder" Color="#7FA3D9" />
-    <SolidColorBrush x:Key="CalculatedBackground" Color="#F1F1F1" />
+    <SolidColorBrush x:Key="CalculatedBackground" Color="#F0F1F7" />
     <SolidColorBrush x:Key="ErrorBrush" Color="#C62828" />
     <SolidColorBrush x:Key="ErrorBackground" Color="#FDECEA" />
-    <SolidColorBrush x:Key="WarningBackground" Color="#FFF3CD" />
-    <SolidColorBrush x:Key="WarningBorder" Color="#E0B000" />
-    <SolidColorBrush x:Key="SectionBackground" Color="#E8EEF7" />
-    <SolidColorBrush x:Key="MutedForeground" Color="#666666" />
+    <SolidColorBrush x:Key="WarningBackground" Color="#FFF5D6" />
+    <SolidColorBrush x:Key="WarningBorder" Color="#D9A800" />
+    <SolidColorBrush x:Key="WarningForeground" Color="#B26A00" />
+    <SolidColorBrush x:Key="SectionBackground" Color="#EDEBFB" />
+    <SolidColorBrush x:Key="MutedForeground" Color="#646B80" />
     <SolidColorBrush x:Key="OkBackground" Color="#D4EDDA" />
     <SolidColorBrush x:Key="OkForeground" Color="#2E7D32" />
+
+    <!-- Başlıklar Segoe UI Variable Display; büyük rakamlar Bahnschrift (DIN rakamları: eşit genişlikli, tablo gibi hizalanır). -->
+    <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI</FontFamily>
+    <FontFamily x:Key="FigureFont">Bahnschrift, Segoe UI Variable Display, Segoe UI</FontFamily>
+    <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 
     <c:MatchTypeToBrushConverter x:Key="MatchTypeToBrush" />
     <c:MatchTypeToTextConverter x:Key="MatchTypeToText" />
@@ -25,7 +58,211 @@
     <c:EmptyToCollapsedConverter x:Key="EmptyToCollapsed" />
     <c:BomChangeToBrushConverter x:Key="BomChangeToBrush" />
     <c:InvertBoolConverter x:Key="InvertBool" />
+    <c:NavGroupConverter x:Key="NavGroup" />
+    <c:ToneBrushConverter x:Key="ToneBrush" />
+    <c:GlyphConverter x:Key="Glyph" />
+    <c:InputGroupConverter x:Key="InputGroup" />
     <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
+    <!-- ============================================================ Düğmeler
+         Tek şablon: simge (b:Ui.Glyph) + metin. Varsayılan sessiz (beyaz zemin, ince kenar); bir ekranda en fazla
+         bir PrimaryButton olur: o ekranın asıl işi. -->
+    <Style x:Key="ButtonFocusVisual">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Rectangle Margin="-2" RadiusX="7" RadiusY="7" Stroke="{StaticResource InkBrush}" StrokeThickness="1.5" SnapsToDevicePixels="True" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="Button">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+        <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource ControlLineBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="b:Ui.HoverBackground" Value="{StaticResource HoverTintBrush}" />
+        <Setter Property="b:Ui.PressedBackground" Value="{StaticResource PressedTintBrush}" />
+        <Setter Property="Padding" Value="12,4" />
+        <Setter Property="MinHeight" Value="30" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource ButtonFocusVisual}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6">
+                        <StackPanel Orientation="Horizontal" Margin="{TemplateBinding Padding}"
+                                    HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                    VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+                            <TextBlock x:Name="Glyph" Text="{TemplateBinding b:Ui.Glyph}" FontFamily="{StaticResource IconFont}" FontSize="13"
+                                       Margin="0,1,7,0" VerticalAlignment="Center" />
+                            <ContentPresenter RecognizesAccessKey="True" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="b:Ui.Glyph" Value="">
+                            <Setter TargetName="Glyph" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="Content" Value="{x:Null}">
+                            <Setter TargetName="Glyph" Property="Margin" Value="0" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{Binding (b:Ui.HoverBackground), RelativeSource={RelativeSource TemplatedParent}}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{Binding (b:Ui.PressedBackground), RelativeSource={RelativeSource TemplatedParent}}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="ToolbarButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Margin" Value="0,0,6,0" />
+    </Style>
+
+    <!-- Ekranın asıl işi (Yeni teklif, Satır ekle, İçe aktar…). -->
+    <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource ToolbarButton}">
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+        <Setter Property="b:Ui.HoverBackground" Value="{StaticResource AccentHoverBrush}" />
+        <Setter Property="b:Ui.PressedBackground" Value="{StaticResource AccentPressedBrush}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <!-- Geri alınamayan iş (Sil): üzerine gelince kırmızıya döner. -->
+    <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource ToolbarButton}">
+        <Setter Property="b:Ui.HoverBackground" Value="{StaticResource ErrorBackground}" />
+        <Setter Property="b:Ui.PressedBackground" Value="#F9D5D1" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Foreground" Value="{StaticResource ErrorBrush}" />
+                <Setter Property="BorderBrush" Value="#E3A19B" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- ============================================================ Onay kutusu ve seçenek düğmesi
+         Fluent'inkiler Windows vurgu rengini kullanır; burada uygulamanın yeşili. Kutu, tablolardakiyle aynı şablon. -->
+    <Style TargetType="CheckBox" BasedOn="{StaticResource TableCheckBox}">
+        <Setter Property="Padding" Value="8,0,0,0" />
+        <Setter Property="MinHeight" Value="26" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource ButtonFocusVisual}" />
+    </Style>
+
+    <Style TargetType="RadioButton">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="Padding" Value="8,0,0,0" />
+        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource ButtonFocusVisual}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Grid Background="Transparent">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Ellipse x:Name="Ring" Width="18" Height="18" Fill="White" Stroke="#8A93A8" StrokeThickness="1" VerticalAlignment="Center" />
+                        <Ellipse x:Name="Dot" Width="8" Height="8" Fill="White" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed" />
+                        <ContentPresenter Grid.Column="1" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" RecognizesAccessKey="True" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Ring" Property="Stroke" Value="{StaticResource AccentBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Ring" Property="Fill" Value="{StaticResource AccentBrush}" />
+                            <Setter TargetName="Ring" Property="Stroke" Value="{StaticResource AccentBrush}" />
+                            <Setter TargetName="Dot" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ============================================================ Yüzeyler -->
+    <Style x:Key="Card" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="Padding" Value="16,14" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+    </Style>
+
+    <!-- Kart içindeki bölüm başlığı (SectionTitle'ın üst boşluksuz hâli). -->
+    <Style x:Key="CardTitle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+        <Setter Property="Margin" Value="0,0,0,10" />
+    </Style>
+
+    <!-- Özet rakamı: etiketi üstte küçük, değeri altta DIN rakamlarıyla. -->
+    <Style x:Key="FigureLabel" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource MutedForeground}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Margin" Value="0,0,0,2" />
+    </Style>
+    <Style x:Key="FigureValue" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource FigureFont}" />
+        <Setter Property="FontSize" Value="21" />
+        <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+    </Style>
+
+    <!-- Seçim listesi (ürünler, teklifler): seçili öğe yeşil ton ve solda vurgu çizgisi. -->
+    <Style x:Key="PickListItem" TargetType="ListBoxItem">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="Padding" Value="12,7,10,8" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource ButtonFocusVisual}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="Bd" Background="Transparent" CornerRadius="6" Margin="0,1" SnapsToDevicePixels="True">
+                        <Grid>
+                            <Border x:Name="Bar" Width="3" CornerRadius="1.5" HorizontalAlignment="Left" Margin="0,7"
+                                    Background="{StaticResource AccentBrush}" Visibility="Collapsed" />
+                            <ContentPresenter Margin="{TemplateBinding Padding}" />
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverTintBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource AccentTintBrush}" />
+                            <Setter TargetName="Bar" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="PickList" TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="ItemContainerStyle" Value="{StaticResource PickListItem}" />
+    </Style>
 
     <!-- Sayısal giriş kutusu: DataContext bir NumericInput olmalı. -->
     <Style x:Key="NumericBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
@@ -55,17 +292,21 @@
     <Style x:Key="CalculatedValue" TargetType="Border">
         <Setter Property="Background" Value="{StaticResource CalculatedBackground}" />
         <Setter Property="Padding" Value="8,3" />
-        <Setter Property="CornerRadius" Value="3" />
+        <Setter Property="CornerRadius" Value="4" />
     </Style>
 
     <Style x:Key="PageTitle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="20" />
+        <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+        <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+        <Setter Property="FontSize" Value="22" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Margin" Value="0,0,0,10" />
     </Style>
 
     <Style x:Key="SectionTitle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+        <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+        <Setter Property="FontSize" Value="16" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Margin" Value="0,14,0,6" />
     </Style>
@@ -81,7 +322,7 @@
         <Setter Property="Background" Value="{StaticResource WarningBackground}" />
         <Setter Property="BorderBrush" Value="{StaticResource WarningBorder}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="CornerRadius" Value="6" />
         <Setter Property="Padding" Value="10,6" />
         <Setter Property="Margin" Value="0,0,0,8" />
         <Setter Property="Visibility" Value="{Binding Converter={StaticResource EmptyToCollapsed}}" />
@@ -107,69 +348,181 @@
         </Style.Triggers>
     </Style>
 
-    <Style x:Key="ToolbarButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Margin" Value="0,0,6,0" />
-        <Setter Property="Padding" Value="12,4" />
+
+    <!-- ============================================================ Özet kutusu, oran çubuğu ve açıklaması -->
+    <Style TargetType="ctl:StatTile">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Margin" Value="0,0,12,12" />
+        <Setter Property="MinWidth" Value="150" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ctl:StatTile">
+                    <Border CornerRadius="12" Padding="14,12,14,12" SnapsToDevicePixels="True"
+                            Background="{Binding Tone, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource ToneBrush}, ConverterParameter=Tint}">
+                        <DockPanel>
+                            <Border DockPanel.Dock="Left" Width="36" Height="36" CornerRadius="10" VerticalAlignment="Top" Margin="0,1,12,0"
+                                    Background="{Binding Tone, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource ToneBrush}}">
+                                <TextBlock Text="{TemplateBinding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="17" Foreground="White"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <StackPanel>
+                                <TextBlock Text="{TemplateBinding Label}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                           Foreground="{Binding Tone, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource ToneBrush}, ConverterParameter=Text}" />
+                                <TextBlock Text="{TemplateBinding Value}" FontFamily="{StaticResource FigureFont}" FontSize="23" FontWeight="SemiBold"
+                                           Foreground="{StaticResource InkBrush}" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="Note" Text="{TemplateBinding Note}" FontSize="11.5" Foreground="{StaticResource MutedForeground}"
+                                           TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Note" Value="">
+                            <Setter TargetName="Note" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
-    <!-- Etiketli girdi satırı (ürün ve varsayım panelleri bu şablondan üretilir). -->
-    <DataTemplate DataType="{x:Type inf:LabeledInput}">
-        <Grid Margin="0,3">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="230" />
-                <ColumnDefinition Width="130" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <TextBlock Text="{Binding Label}" VerticalAlignment="Center" TextWrapping="Wrap" />
-            <TextBox Grid.Column="1" DataContext="{Binding Input}" Style="{StaticResource NumericBox}" />
-            <TextBlock Grid.Column="2" Text="{Binding Unit}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,0,0,0" />
-            <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2">
-                <TextBlock Style="{StaticResource Hint}" Text="{Binding Hint}"
-                           Visibility="{Binding Hint, Converter={StaticResource EmptyToCollapsed}}" />
-                <TextBlock Foreground="{StaticResource ErrorBrush}" FontSize="11" TextWrapping="Wrap" Text="{Binding Input.Error}"
-                           Visibility="{Binding Input.Error, Converter={StaticResource EmptyToCollapsed}}" />
-            </StackPanel>
-        </Grid>
+    <!-- Oran çubuğu: ItemsSource = ChartSegment listesi. Her dilimin genişliği değeriyle orantılıdır. -->
+    <Style x:Key="SegmentBar" TargetType="ItemsControl">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Height" Value="16" />
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <ctl:WeightPanel Gap="3" />
+                </ItemsPanelTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="ItemContainerStyle">
+            <Setter.Value>
+                <Style TargetType="ContentPresenter">
+                    <Setter Property="ctl:WeightPanel.Weight" Value="{Binding Weight}" />
+                </Style>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="ItemTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <Border CornerRadius="4" Background="{Binding Tone, Converter={StaticResource ToneBrush}}">
+                        <Border.ToolTip>
+                            <TextBlock><Run Text="{Binding Label, Mode=OneWay}" /><Run Text=": " /><Run Text="{Binding ValueText, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding ShareText, Mode=OneWay}" /></TextBlock>
+                        </Border.ToolTip>
+                    </Border>
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Oran çubuğunun açıklaması: renk noktası, ad, değer ve pay; sığmazsa alt satıra geçer. -->
+    <Style x:Key="SegmentLegend" TargetType="ItemsControl">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <WrapPanel />
+                </ItemsPanelTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="ItemTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <StackPanel Orientation="Horizontal" Margin="0,8,18,0">
+                        <Border Width="10" Height="10" CornerRadius="3" VerticalAlignment="Center" Margin="0,1,7,0"
+                                Background="{Binding Tone, Converter={StaticResource ToneBrush}}" />
+                        <TextBlock Text="{Binding Label}" Foreground="{StaticResource MutedForeground}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding ValueText}" FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding ShareText}" Foreground="{StaticResource MutedForeground}" FontSize="11.5" Margin="5,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Form grubu başlığı: renkli simge + ad (GroupStyle içinde; DataContext = grup). -->
+    <DataTemplate x:Key="FieldGroupHeader">
+        <StackPanel Orientation="Horizontal" Margin="0,6,0,8">
+            <Border Width="24" Height="24" CornerRadius="7" Background="{StaticResource AccentTintBrush}" Margin="0,0,8,0">
+                <TextBlock Text="{Binding Name, Converter={StaticResource Glyph}}" FontFamily="{StaticResource IconFont}" FontSize="12"
+                           Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{StaticResource InkBrush}" />
+        </StackPanel>
     </DataTemplate>
-    <!-- Üç alanlı iskonto editörü (ürün, teklif sepeti). Etiketler ViewModel'den gelir. -->
+
+    <!-- Girdi alanı: etiket üstte, kutu altında, birim kutunun içinde sağda. Paneller bunları iki ya da üç sütuna dizer. -->
+    <DataTemplate DataType="{x:Type inf:LabeledInput}">
+        <StackPanel Margin="0,0,12,10">
+            <TextBlock Text="{Binding Label}" FontSize="12" Foreground="{StaticResource MutedForeground}" TextTrimming="CharacterEllipsis"
+                       ToolTip="{Binding Label}" Margin="1,0,0,3" />
+            <TextBox DataContext="{Binding Input}" Style="{StaticResource NumericBox}" MinWidth="0" AutomationProperties.Name="{Binding DataContext.Label, RelativeSource={RelativeSource AncestorType=StackPanel}}" />
+            <TextBlock Text="{Binding Unit}" Style="{StaticResource Hint}" Margin="1,3,0,0" />
+            <TextBlock Style="{StaticResource Hint}" Text="{Binding Hint}" Margin="1,0,0,0" Foreground="{StaticResource InputForeground}"
+                       Visibility="{Binding Hint, Converter={StaticResource EmptyToCollapsed}}" />
+            <TextBlock Foreground="{StaticResource ErrorBrush}" FontSize="11" TextWrapping="Wrap" Text="{Binding Input.Error}" Margin="1,0,0,0"
+                       Visibility="{Binding Input.Error, Converter={StaticResource EmptyToCollapsed}}" />
+        </StackPanel>
+    </DataTemplate>
+    <!-- Üç alanlı iskonto editörü (ürün, teklif sepeti): alanlar yan yana, etiket üstte. Etiketler ViewModel'den gelir.
+         Hangi alana yazılırsa o sabitlenir ("sabit" rozeti); fiyat değişince diğer ikisi yeniden hesaplanır. -->
     <DataTemplate DataType="{x:Type shared:DiscountEditorViewModel}">
-        <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="170" />
-                <ColumnDefinition Width="130" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <TextBlock Text="İskonto %" VerticalAlignment="Center" />
-            <TextBox Grid.Column="1" Margin="0,3" DataContext="{Binding Percent}" Style="{StaticResource NumericBox}" />
-            <TextBlock Grid.Column="2" Text="📌 sabit" Style="{StaticResource Hint}" Margin="8,0" VerticalAlignment="Center"
-                       Visibility="{Binding IsPercentPinned, Converter={StaticResource BoolToVisibility}}" />
+        <StackPanel>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="1.2*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" MinHeight="20" />
+                </Grid.RowDefinitions>
+                <Grid.Resources>
+                    <Style x:Key="FieldLabel" TargetType="TextBlock">
+                        <Setter Property="FontSize" Value="12" />
+                        <Setter Property="Foreground" Value="{StaticResource MutedForeground}" />
+                        <Setter Property="TextWrapping" Value="Wrap" />
+                        <Setter Property="VerticalAlignment" Value="Bottom" />
+                        <Setter Property="Margin" Value="1,0,0,3" />
+                    </Style>
+                    <Style x:Key="PinBadge" TargetType="Border">
+                        <Setter Property="Background" Value="{StaticResource AccentTintBrush}" />
+                        <Setter Property="CornerRadius" Value="8" />
+                        <Setter Property="Padding" Value="7,0,7,1" />
+                        <Setter Property="Margin" Value="0,4,0,0" />
+                        <Setter Property="HorizontalAlignment" Value="Left" />
+                        <Setter Property="ToolTip" Value="Bu alan sabit: fiyat değişince diğer ikisi yeniden hesaplanır." />
+                    </Style>
+                </Grid.Resources>
 
-            <TextBlock Grid.Row="1" Text="{Binding AmountLabel}" VerticalAlignment="Center" TextWrapping="Wrap" />
-            <TextBox Grid.Row="1" Grid.Column="1" Margin="0,3" DataContext="{Binding Amount}" Style="{StaticResource NumericBox}" />
-            <TextBlock Grid.Row="1" Grid.Column="2" Text="📌 sabit" Style="{StaticResource Hint}" Margin="8,0" VerticalAlignment="Center"
-                       Visibility="{Binding IsAmountPinned, Converter={StaticResource BoolToVisibility}}" />
+                <TextBlock Text="İskonto %" Style="{StaticResource FieldLabel}" />
+                <TextBox Grid.Row="1" DataContext="{Binding Percent}" Style="{StaticResource NumericBox}" MinWidth="0" AutomationProperties.Name="İskonto %" />
+                <Border Grid.Row="2" Style="{StaticResource PinBadge}" Visibility="{Binding IsPercentPinned, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="sabit" FontSize="11" Foreground="{StaticResource AccentPressedBrush}" />
+                </Border>
 
-            <TextBlock Grid.Row="2" Text="{Binding PriceLabel}" VerticalAlignment="Center" TextWrapping="Wrap" />
-            <TextBox Grid.Row="2" Grid.Column="1" Margin="0,3" DataContext="{Binding DiscountedPrice}" Style="{StaticResource NumericBox}" />
-            <TextBlock Grid.Row="2" Grid.Column="2" Text="📌 sabit" Style="{StaticResource Hint}" Margin="8,0" VerticalAlignment="Center"
-                       Visibility="{Binding IsPricePinned, Converter={StaticResource BoolToVisibility}}" />
+                <TextBlock Grid.Column="2" Text="{Binding AmountLabel}" Style="{StaticResource FieldLabel}" />
+                <TextBox Grid.Row="1" Grid.Column="2" DataContext="{Binding Amount}" Style="{StaticResource NumericBox}" MinWidth="0" AutomationProperties.Name="İskonto tutarı" />
+                <Border Grid.Row="2" Grid.Column="2" Style="{StaticResource PinBadge}" Visibility="{Binding IsAmountPinned, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="sabit" FontSize="11" Foreground="{StaticResource AccentPressedBrush}" />
+                </Border>
 
-            <StackPanel Grid.Row="3" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,6,0,0">
-                <Button Content="İskontoyu kaldır" Command="{Binding ClearCommand}" Style="{StaticResource ToolbarButton}" />
-                <TextBlock Text="Hangi alana yazarsanız o sabitlenir; fiyat değişince diğer ikisi yeniden hesaplanır."
-                           Style="{StaticResource Hint}" Width="260" VerticalAlignment="Center" />
-            </StackPanel>
-        </Grid>
+                <TextBlock Grid.Column="4" Text="{Binding PriceLabel}" Style="{StaticResource FieldLabel}" />
+                <TextBox Grid.Row="1" Grid.Column="4" DataContext="{Binding DiscountedPrice}" Style="{StaticResource NumericBox}" MinWidth="0" FontWeight="SemiBold" AutomationProperties.Name="İskontolu fiyat" />
+                <Border Grid.Row="2" Grid.Column="4" Style="{StaticResource PinBadge}" Visibility="{Binding IsPricePinned, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="sabit" FontSize="11" Foreground="{StaticResource AccentPressedBrush}" />
+                </Border>
+            </Grid>
+            <DockPanel Margin="0,6,0,0">
+                <Button DockPanel.Dock="Left" Content="İskontoyu kaldır" Command="{Binding ClearCommand}" Style="{StaticResource ToolbarButton}" VerticalAlignment="Center" />
+                <TextBlock Text="Hangi alana yazarsanız o sabitlenir." Style="{StaticResource Hint}" VerticalAlignment="Center" />
+            </DockPanel>
+        </StackPanel>
     </DataTemplate>
 
     <!-- Tablo içindeki sayısal kutular daha dar. -->
@@ -187,14 +540,6 @@
         <Setter Property="Margin" Value="4,0" />
     </Style>
 
-    <!-- Seçili satır koyu mavi olmasın: hücrelerdeki gri bilgi metinleri okunur kalsın. -->
-    <Style x:Key="SoftSelectionCell" TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
-        <Style.Triggers>
-            <Trigger Property="IsSelected" Value="True">
-                <Setter Property="Background" Value="#E8F0FB" />
-                <Setter Property="Foreground" Value="Black" />
-                <Setter Property="BorderBrush" Value="Transparent" />
-            </Trigger>
-        </Style.Triggers>
-    </Style>
+    <!-- Yumuşak seçim artık bütün tabloların varsayılanı (Tables.xaml); bu ad eski kullanımlar için duruyor. -->
+    <Style x:Key="SoftSelectionCell" TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}" />
 </ResourceDictionary>

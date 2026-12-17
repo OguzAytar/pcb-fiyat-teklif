@@ -58,6 +58,7 @@ public partial class App : Application
         base.OnStartup(e);
         DispatcherUnhandledException += OnUnhandledException;
         Behaviors.DataGridColumnSizing.Register();   // tüm tablolar: başlık sığsın, kenara çift tık = sığdır
+        Behaviors.DataGridPlus.Register();           // tüm tablolar: filtre, arama, sütun menüsü, kalıcı düzen
 
         try
         {
@@ -110,6 +111,7 @@ public partial class App : Application
         services.AddSingleton<IClipboardService, WpfClipboardService>();
 
         // Sayfalar (uygulama boyunca tek örnek: sekme değişince durum korunur)
+        services.AddSingleton<FiyatHesaplama.ViewModels.Dashboard.DashboardPageViewModel>();
         services.AddSingleton<ProductsPageViewModel>();
         services.AddSingleton<ComparisonPageViewModel>();
         services.AddSingleton<QuotesPageViewModel>();

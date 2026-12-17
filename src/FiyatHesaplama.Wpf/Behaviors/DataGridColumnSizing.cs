@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 
@@ -87,6 +88,21 @@ public static class DataGridColumnSizing
         column.MinWidth = width;
     }
 
+    /// <summary>Kayıtlı kullanıcı düzeninden gelen genişlik (DataGridPlus): sürüklenip bırakılmış gibi sabitlenir.</summary>
+    public static void SetWidth(DataGridColumn column, double width) => Pin(column, Math.Max(HeaderMin(column), width));
+
+    /// <summary>Sütunu XAML'deki genişliğine döndürür ("Düzeni sıfırla").</summary>
+    public static void Restore(DataGridColumn column, DataGridLength width, double minWidth)
+    {
+        if (width.IsAbsolute)
+        {
+            Pin(column, Math.Max(HeaderMin(column), width.Value));
+            return;
+        }
+        column.MinWidth = Math.Max(minWidth, HeaderMin(column));
+        column.Width = width;
+    }
+
     private static double HeaderMin(DataGridColumn column) =>
         HeaderMins.TryGetValue(column, out var box) ? box.Value : column.MinWidth;
 
@@ -99,7 +115,9 @@ public static class DataGridColumnSizing
 
     private static void OnGripperDragCompleted(object sender, DragCompletedEventArgs e)
     {
-        if (GripperColumn(sender) is { } column && column.ActualWidth > 0) Pin(column, Math.Max(HeaderMin(column), column.ActualWidth));
+        if (GripperColumn(sender) is not { ActualWidth: > 0 } column) return;
+        Pin(column, Math.Max(HeaderMin(column), column.ActualWidth));
+        if (FindAncestor<DataGrid>(sender as DependencyObject) is { } grid) DataGridPlus.NotifyLayoutChanged(grid);
     }
 
     /// <summary>Kenar tutamağının boyutlandırdığı sütun: sol tutamak bir önceki görünen sütunun sağ kenarıdır.</summary>
@@ -125,13 +143,30 @@ public static class DataGridColumnSizing
     /// <summary>İlk tıkta sıralama durumu saklanır; ikinci tıkta sütun sığdırılır ve sıralama ilk tıktan önceki hâline döner.</summary>
     private static readonly ConditionalWeakTable<DataGrid, SortSnapshot> Snapshots = new();
 
-    private sealed record SortSnapshot(SortDescription[] Descriptions, (DataGridColumn Column, ListSortDirection? Direction)[] Columns)
+    /// <remarks>Liste görünümlerinde sıralamayı DataGridPlus yapar (CustomSort); diğerlerinde WPF (SortDescriptions).</remarks>
+    private sealed record SortSnapshot(SortDescription[] Descriptions, System.Collections.IComparer? Custom, (DataGridColumn Column, ListSortDirection? Direction)[] Columns)
     {
+        private static ListCollectionView? ListView(DataGrid grid) =>
+            grid.ItemsSource is null ? null : CollectionViewSource.GetDefaultView(grid.ItemsSource) as ListCollectionView;
+
         public static SortSnapshot Take(DataGrid grid) =>
-            new([.. grid.Items.SortDescriptions], [.. grid.Columns.Select(c => (c, c.SortDirection))]);
+            new([.. grid.Items.SortDescriptions], ListView(grid)?.CustomSort, [.. grid.Columns.Select(c => (c, c.SortDirection))]);
 
         public void Restore(DataGrid grid)
         {
+            if (ListView(grid) is { } list)
+            {
+                try
+                {
+                    list.CustomSort = Custom;
+                }
+                catch (InvalidOperationException)
+                {
+                    // satır düzenleniyor: sıralama olduğu gibi kalır
+                }
+                foreach (var (column, direction) in Columns) column.SortDirection = direction;
+                return;
+            }
             using (grid.Items.DeferRefresh())
             {
                 grid.Items.SortDescriptions.Clear();
@@ -145,6 +180,7 @@ public static class DataGridColumnSizing
     {
         if (sender is not DataGridColumnHeader { Column: { } column } header) return;
         if (FindAncestor<Thumb>(e.OriginalSource as DependencyObject) is not null) return;   // kenar tutamağı: kendi işleyicisi var
+        if (FindAncestor<Button>(e.OriginalSource as DependencyObject) is not null) return;  // başlıktaki filtre düğmesi
         if (FindAncestor<DataGrid>(header) is not { } grid) return;
 
         if (e.ClickCount == 1)
@@ -178,6 +214,7 @@ public static class DataGridColumnSizing
             widest = Math.Max(widest, content.DesiredSize.Width + chrome);
         }
         Pin(column, Math.Ceiling(Math.Max(widest + CellReserve, HeaderMin(column))));
+        DataGridPlus.NotifyLayoutChanged(grid);
     }
 
     private static T? FindAncestor<T>(DependencyObject? node) where T : DependencyObject

@@ -456,6 +456,9 @@ public sealed partial class QuoteEditorViewModel : ObservableObject, IDisposable
         Quote.Lines.Select(l => _workspace.FindProduct(l.ProductId)).OfType<Core.Domain.Product>()
             .SelectMany(_workspace.StalePartsOf).DistinctBy(p => p.Id).Count();
 
+    /// <summary>Genel toplamın (KDV hariç) maliyet ve kâr olarak bölünüşü: Toplamlar kartındaki oran çubuğu.</summary>
+    public System.Collections.ObjectModel.ObservableCollection<Presentation.ChartSegment> ProfitSplit { get; } = [];
+
     private void ShowTotals(QuoteTotals t)
     {
         BasketDiscount.UpdatePrice(t.SubtotalInclVat);
@@ -468,6 +471,11 @@ public sealed partial class QuoteEditorViewModel : ObservableObject, IDisposable
         ProfitRateText = t.ProfitRate is { } r ? TrFormat.Percent(r) : "—";
         TotalsLevel = t.Level;
         IsTotalCritical = t.IsCritical;
+
+        ProfitSplit.Clear();
+        foreach (var segment in Presentation.ChartSegment.Build(
+                 [("Maliyet", t.TotalCost, "hidden"), ("Kâr", t.Profit, "profit")], TrFormat.Money))
+            ProfitSplit.Add(segment);
 
         var warnings = new List<string>();
         if (!t.IsComplete) warnings.Add("Hesaplanamayan satırlar toplamlara dahil değil; toplamlar eksik.");

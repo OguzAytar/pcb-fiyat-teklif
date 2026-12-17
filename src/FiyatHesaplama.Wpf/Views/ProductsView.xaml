@@ -4,37 +4,34 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:FiyatHesaplama.ViewModels.Products;assembly=FiyatHesaplama.ViewModels"
+             xmlns:b="clr-namespace:FiyatHesaplama.Wpf.Behaviors"
+             xmlns:ctl="clr-namespace:FiyatHesaplama.Wpf.Controls"
              xmlns:pres="clr-namespace:FiyatHesaplama.ViewModels.Presentation;assembly=FiyatHesaplama.ViewModels"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:ProductsPageViewModel}">
     <Grid Margin="12">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="260" />
+            <ColumnDefinition Width="278" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
         <!-- Sol: ürün listesi -->
-        <DockPanel Margin="0,0,12,0">
-            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                <Button Content="Ekle" Command="{Binding AddCommand}" Style="{StaticResource ToolbarButton}" />
-                <Button Content="Kopyala" Command="{Binding DuplicateCommand}" Style="{StaticResource ToolbarButton}" />
-                <Button Content="Sil" Command="{Binding DeleteCommand}" Style="{StaticResource ToolbarButton}" />
-                <Button Content="{Binding ArchiveButtonText}" Command="{Binding ToggleArchiveCommand}" Style="{StaticResource ToolbarButton}"
-                        ToolTip="Arşivlenen ürün silinmez: listelerde, karşılaştırmada ve teklif satırı seçiminde gizlenir; teklifler etkilenmez." />
-                <Button Content="Excel…" Command="{Binding ExportExcelCommand}" Style="{StaticResource ToolbarButton}"
-                        ToolTip="Seçili ürünün raporu: hesap adımları ve BOM (iç kullanım, maliyet içerir)." />
-                <Button Content="PDF…" Command="{Binding ExportPdfCommand}" Style="{StaticResource ToolbarButton}"
-                        ToolTip="Seçili ürünün fiyat özeti: adet, birim fiyat, iskontolu fiyat, toplam. Maliyet görünmez." />
+        <Border Style="{StaticResource Card}" Margin="0,0,12,0" Padding="10,12,10,10">
+        <DockPanel>
+            <WrapPanel DockPanel.Dock="Top" Margin="2,0,0,8">
+                <Button Content="Ekle" b:Ui.Glyph="&#xE710;" Command="{Binding AddCommand}" Style="{StaticResource PrimaryButton}" />
+                <Button Content="Kopyala" b:Ui.Glyph="&#xE8C8;" Command="{Binding DuplicateCommand}" Style="{StaticResource ToolbarButton}" />
+                <Button Content="Sil" b:Ui.Glyph="&#xE74D;" Command="{Binding DeleteCommand}" Style="{StaticResource DangerButton}" />
             </WrapPanel>
             <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="0,0,0,8"
                        Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}"
                        Text="Henüz ürün yok. 'Ekle' ile yeni ürün oluşturun ya da 'Excel'den İçe Aktar' sekmesinden mevcut çalışma kitabını alın." />
-            <CheckBox DockPanel.Dock="Bottom" IsChecked="{Binding ShowArchived}" Margin="0,8,0,0">
+            <CheckBox DockPanel.Dock="Bottom" IsChecked="{Binding ShowArchived}" Margin="4,8,0,0">
                 <TextBlock><Run Text="Arşivlenenleri göster (" /><Run Text="{Binding ArchivedCount, Mode=OneWay}" /><Run Text=")" /></TextBlock>
             </CheckBox>
-            <ListBox ItemsSource="{Binding Products}" SelectedItem="{Binding SelectedProduct}">
+            <ListBox ItemsSource="{Binding Products}" SelectedItem="{Binding SelectedProduct}" Style="{StaticResource PickList}">
                 <ListBox.ItemTemplate>
                     <DataTemplate DataType="{x:Type vm:ProductListItem}">
-                        <StackPanel Margin="2,4">
+                        <StackPanel>
                             <StackPanel.Style>
                                 <Style TargetType="StackPanel">
                                     <Style.Triggers>
@@ -57,22 +54,30 @@
                 </ListBox.ItemTemplate>
             </ListBox>
         </DockPanel>
+        </Border>
 
         <!-- Sağ: seçili ürünün editörü -->
         <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                       DataContext="{Binding Editor}"
                       Visibility="{Binding Converter={StaticResource EmptyToCollapsed}}">
-            <StackPanel d:DataContext="{d:DesignInstance vm:ProductEditorViewModel}" Margin="0,0,12,0">
-                <Grid Margin="0,0,0,10">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="120" />
-                    </Grid.ColumnDefinitions>
-                    <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" FontSize="18" FontWeight="SemiBold" />
-                    <TextBlock Grid.Column="1" Text="Revizyon" VerticalAlignment="Center" Margin="12,0,6,0" />
-                    <TextBox Grid.Column="2" Text="{Binding Revision, UpdateSourceTrigger=PropertyChanged}" />
-                </Grid>
+            <StackPanel d:DataContext="{d:DesignInstance vm:ProductEditorViewModel}" Margin="0,0,18,0">
+                <!-- Ürün adı, revizyon ve seçili ürünün çıktıları -->
+                <DockPanel Margin="0,0,0,10">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0"
+                                DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                        <Button Content="{Binding ArchiveButtonText}" b:Ui.Glyph="&#xE7B8;" Command="{Binding ToggleArchiveCommand}" Style="{StaticResource ToolbarButton}"
+                                ToolTip="Arşivlenen ürün silinmez: listelerde, karşılaştırmada ve teklif satırı seçiminde gizlenir; teklifler etkilenmez." />
+                        <Button Content="Excel…" b:Ui.Glyph="&#xE9F9;" Command="{Binding ExportExcelCommand}" Style="{StaticResource ToolbarButton}"
+                                ToolTip="Seçili ürünün raporu: hesap adımları ve BOM (iç kullanım, maliyet içerir)." />
+                        <Button Content="PDF…" b:Ui.Glyph="&#xEA90;" Command="{Binding ExportPdfCommand}" Style="{StaticResource ToolbarButton}" Margin="0"
+                                ToolTip="Seçili ürünün fiyat özeti: adet, birim fiyat, iskontolu fiyat, toplam. Maliyet görünmez." />
+                    </StackPanel>
+                    <TextBox DockPanel.Dock="Right" Width="90" Text="{Binding Revision, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center"
+                             AutomationProperties.Name="Revizyon" />
+                    <TextBlock DockPanel.Dock="Right" Text="Revizyon" VerticalAlignment="Center" Margin="12,0,6,0" Foreground="{StaticResource MutedForeground}" />
+                    <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" FontSize="19" FontWeight="SemiBold"
+                             AutomationProperties.Name="Ürün adı" />
+                </DockPanel>
 
                 <Border Style="{StaticResource ErrorBanner}" DataContext="{Binding Error}">
                     <TextBlock Text="{Binding}" TextWrapping="Wrap" />
@@ -90,23 +95,91 @@
                     <TextBlock TextWrapping="Wrap"><Run Text="🕒 " /><Run Text="{Binding Mode=OneWay}" /></TextBlock>
                 </Border>
 
-                <WrapPanel>
-                    <!-- Girdiler -->
-                    <StackPanel Width="520" Margin="0,0,24,0">
-                        <TextBlock Text="Girdiler" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
-                        <ItemsControl ItemsSource="{Binding Inputs}" />
-                    </StackPanel>
+                <!-- Özet kutuları: ekranın cevabı tek bakışta. -->
+                <UniformGrid Rows="1" Margin="0,0,-12,0">
+                    <ctl:StatTile Label="Birim fiyat (KDV dahil)" Value="{Binding PriceInclVatText}" Glyph="&#xE8EC;" Tone="violet"
+                                  Note="{Binding PriceExclVatText, StringFormat=KDV hariç {0}}" />
+                    <ctl:StatTile Label="Birim maliyet" Value="{Binding UnitCostText}" Glyph="&#xE8EF;" Tone="blue"
+                                  Note="{Binding UnitProfitText, StringFormat=kart başına kâr {0}}" />
+                    <ctl:StatTile Label="Efektif marj" Value="{Binding EffectiveMarginText}" Glyph="&#xE9D2;" Tone="green"
+                                  Note="{Binding BreakEvenText, StringFormat=başabaş {0}}" />
+                    <ctl:StatTile Label="Sipariş toplamı" Value="{Binding OrderTotalText}" Glyph="&#xE7BF;" Tone="amber"
+                                  Note="{Binding OrderProfitText, StringFormat=KDV dahil · kâr {0}}" />
+                </UniformGrid>
 
-                    <StackPanel Width="440">
+                <!-- Birim fiyatın (KDV hariç) nereye gittiği: maliyet kalemleri ve kâr. -->
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="birim fiyat, KDV hariç" Style="{StaticResource Hint}" VerticalAlignment="Center" />
+                            <TextBlock Text="Fiyat nereye gidiyor" Style="{StaticResource CardTitle}" />
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding CostBreakdown}" Style="{StaticResource SegmentBar}" Height="22" />
+                        <ItemsControl ItemsSource="{Binding CostBreakdown}" Style="{StaticResource SegmentLegend}" />
+                    </StackPanel>
+                </Border>
+
+                <WrapPanel>
+                    <!-- Girdiler: dört grupta, iki sütunlu. -->
+                    <Border Style="{StaticResource Card}" Width="484" Margin="0,0,12,12" VerticalAlignment="Top" Padding="16,14,4,6">
+                        <Border.Resources>
+                            <CollectionViewSource x:Key="GroupedInputs" Source="{Binding Inputs}">
+                                <CollectionViewSource.GroupDescriptions>
+                                    <PropertyGroupDescription PropertyName="Field" Converter="{StaticResource InputGroup}" />
+                                </CollectionViewSource.GroupDescriptions>
+                            </CollectionViewSource>
+                        </Border.Resources>
+                        <StackPanel>
+                            <TextBlock Text="Girdiler" Style="{StaticResource CardTitle}" Margin="0,0,0,4" />
+                            <ItemsControl ItemsSource="{Binding Source={StaticResource GroupedInputs}}" Focusable="False">
+                                <ItemsControl.GroupStyle>
+                                    <GroupStyle HeaderTemplate="{StaticResource FieldGroupHeader}">
+                                        <GroupStyle.Panel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel />
+                                            </ItemsPanelTemplate>
+                                        </GroupStyle.Panel>
+                                        <GroupStyle.ContainerStyle>
+                                            <Style TargetType="GroupItem">
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="GroupItem">
+                                                            <StackPanel>
+                                                                <ContentPresenter />
+                                                                <ItemsPresenter />
+                                                            </StackPanel>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Style>
+                                        </GroupStyle.ContainerStyle>
+                                    </GroupStyle>
+                                </ItemsControl.GroupStyle>
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="2" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <StackPanel Width="390">
                         <!-- İskonto -->
-                        <TextBlock Text="İskonto" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
-                        <ContentControl Content="{Binding Discount}" Focusable="False" />
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="İskonto" Style="{StaticResource CardTitle}" />
+                                <ContentControl Content="{Binding Discount}" Focusable="False" />
+                            </StackPanel>
+                        </Border>
 
                         <!-- Marj analizi (bölüm 16) -->
-                        <TextBlock Text="Marj analizi (iskonto sonrası)" Style="{StaticResource SectionTitle}" />
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                        <StackPanel>
+                        <TextBlock Text="Marj analizi (iskonto sonrası)" Style="{StaticResource CardTitle}" />
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="210" />
+                                <ColumnDefinition Width="190" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <Grid.RowDefinitions>
@@ -128,9 +201,11 @@
                             <TextBlock Grid.Row="4" Text="Taban fiyat (KDV dahil)" Margin="0,3" />
                             <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding MinimumMarginPriceText}" Margin="0,3" />
                         </Grid>
+                        </StackPanel>
+                        </Border>
 
                         <!-- Adet–fiyat tablosu (bölüm 15): bilgi amaçlı, temel fiyat değildir. Genel Varsayımlar'dan açılır. -->
-                        <Expander Header="Adet–fiyat tablosu" Margin="0,12,0,0"
+                        <Expander Header="Adet–fiyat tablosu" Margin="0,0,0,12"
                                   Visibility="{Binding ShowQuantityTable, Converter={StaticResource BoolToVisibility}}">
                             <StackPanel Margin="0,6,0,0">
                                 <DataGrid ItemsSource="{Binding QuantityRows}" AutoGenerateColumns="False" IsReadOnly="True"
@@ -158,7 +233,7 @@
                         </Expander>
 
                         <!-- Senaryo karşılaştır (bölüm 9): iki marj/kur/adet senaryosu yan yana; kaydedilmez. -->
-                        <Expander Header="Senaryo karşılaştır" Margin="0,12,0,0" DataContext="{Binding Scenarios}">
+                        <Expander Header="Senaryo karşılaştır" Margin="0,0,0,12" DataContext="{Binding Scenarios}">
                             <StackPanel Margin="0,6,0,0">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -203,7 +278,7 @@
                                         <DataGridTextColumn Header="Kalem" Binding="{Binding Label}" Width="118" />
                                         <DataGridTextColumn Header="A" Binding="{Binding A}" Width="70" ElementStyle="{StaticResource MoneyCell}" />
                                         <DataGridTextColumn Header="B" Binding="{Binding B}" Width="70" ElementStyle="{StaticResource MoneyCell}" />
-                                        <DataGridTemplateColumn Header="B − A" Width="78">
+                                        <DataGridTemplateColumn Header="B − A" Width="78" SortMemberPath="Difference" ClipboardContentBinding="{Binding Difference}">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
                                                     <TextBlock Text="{Binding Difference}" HorizontalAlignment="Right" Margin="4,0">
@@ -240,8 +315,10 @@
                 </WrapPanel>
 
                 <!-- Hesap adımları -->
-                <TextBlock Text="Hesap" Style="{StaticResource SectionTitle}" />
-                <ItemsControl ItemsSource="{Binding Results}" MaxWidth="760" HorizontalAlignment="Left">
+                <Border Style="{StaticResource Card}" MaxWidth="820" HorizontalAlignment="Left" Margin="0,0,0,12">
+                <StackPanel>
+                <TextBlock Text="Hesap" Style="{StaticResource CardTitle}" Margin="0,0,0,2" />
+                <ItemsControl ItemsSource="{Binding Results}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type pres:ResultRow}">
                             <Grid x:Name="Row" Margin="0,1">
@@ -265,7 +342,7 @@
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding IsSectionHeader}" Value="True">
                                     <Setter TargetName="Row" Property="Background" Value="{StaticResource SectionBackground}" />
-                                    <Setter TargetName="Row" Property="Margin" Value="0,10,0,2" />
+                                    <Setter TargetName="Row" Property="Margin" Value="0,12,0,3" />
                                     <Setter TargetName="Label" Property="FontWeight" Value="Bold" />
                                     <Setter TargetName="Label" Property="Margin" Value="6,3" />
                                     <Setter TargetName="ValueBox" Property="Visibility" Value="Collapsed" />
@@ -274,6 +351,8 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                </StackPanel>
+                </Border>
             </StackPanel>
         </ScrollViewer>
     </Grid>

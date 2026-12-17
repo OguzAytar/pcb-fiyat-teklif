@@ -1,0 +1,552 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:b="clr-namespace:FiyatHesaplama.Wpf.Behaviors">
+
+    <!-- Uygulamadaki BÜTÜN tabloların ortak görünümü. Davranış (filtre, arama, sütun menüsü, düzen kaydı)
+         Behaviors/DataGridPlus.cs'te; buradaki şablonlar onun eklenmiş özelliklerine bağlanır.
+         Şablonlar Fluent temasından bağımsızdır: başlık, satır yüksekliği ve kaydırma çubuğu her tabloda aynıdır. -->
+
+    <SolidColorBrush x:Key="TableBorderBrush" Color="#DCE0EC" />
+    <SolidColorBrush x:Key="TableLineBrush" Color="#ECEEF5" />
+    <SolidColorBrush x:Key="TableHeaderBackground" Color="#F3F4FA" />
+    <SolidColorBrush x:Key="TableHeaderHoverBackground" Color="#E6E7F3" />
+    <SolidColorBrush x:Key="TableHeaderForeground" Color="#2A2D3E" />
+    <SolidColorBrush x:Key="TableAlternateRowBackground" Color="#FBFBFE" />
+    <SolidColorBrush x:Key="TableHoverRowBackground" Color="#F3F2FD" />
+    <SolidColorBrush x:Key="TableSelectionBackground" Color="#E4E0FC" />
+    <SolidColorBrush x:Key="TableAccentBrush" Color="#6C5CE7" />
+    <SolidColorBrush x:Key="TableGlyphBrush" Color="#6B7287" />
+    <SolidColorBrush x:Key="TablePanelBackground" Color="#F7F8FC" />
+    <SolidColorBrush x:Key="ScrollTrackBrush" Color="#F1F2F7" />
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#C0C4D2" />
+    <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#959AAE" />
+    <SolidColorBrush x:Key="ScrollThumbPressedBrush" Color="#6B7287" />
+
+    <BooleanToVisibilityConverter x:Key="TableBoolToVisibility" />
+
+    <!-- ============================================================ Kaydırma çubuğu
+         Fluent'in imleç yaklaşınca genişleyen ince çizgisi yerine: her zaman görünen, 14 px, tüm genişliği tutulabilen çubuk. -->
+    <Style x:Key="ScrollBarThumb" TargetType="Thumb">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Thumb">
+                    <!-- Saydam dış kutu: tutma alanı çubuğun tamamı, görünen parça ortada. -->
+                    <Border Background="Transparent">
+                        <Border x:Name="Bar" Background="{StaticResource ScrollThumbBrush}" CornerRadius="4" Margin="3" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bar" Property="Background" Value="{StaticResource ScrollThumbHoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsDragging" Value="True">
+                            <Setter TargetName="Bar" Property="Background" Value="{StaticResource ScrollThumbPressedBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="ScrollBarPageButton" TargetType="RepeatButton">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RepeatButton">
+                    <Border Background="Transparent" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <ControlTemplate x:Key="VerticalScrollBarTemplate" TargetType="ScrollBar">
+        <Border Background="{TemplateBinding Background}" SnapsToDevicePixels="True">
+            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                <Track.DecreaseRepeatButton>
+                    <RepeatButton Command="ScrollBar.PageUpCommand" Style="{StaticResource ScrollBarPageButton}" />
+                </Track.DecreaseRepeatButton>
+                <Track.Thumb>
+                    <Thumb Style="{StaticResource ScrollBarThumb}" MinHeight="28" />
+                </Track.Thumb>
+                <Track.IncreaseRepeatButton>
+                    <RepeatButton Command="ScrollBar.PageDownCommand" Style="{StaticResource ScrollBarPageButton}" />
+                </Track.IncreaseRepeatButton>
+            </Track>
+        </Border>
+    </ControlTemplate>
+
+    <ControlTemplate x:Key="HorizontalScrollBarTemplate" TargetType="ScrollBar">
+        <Border Background="{TemplateBinding Background}" SnapsToDevicePixels="True">
+            <Track x:Name="PART_Track">
+                <Track.DecreaseRepeatButton>
+                    <RepeatButton Command="ScrollBar.PageLeftCommand" Style="{StaticResource ScrollBarPageButton}" />
+                </Track.DecreaseRepeatButton>
+                <Track.Thumb>
+                    <Thumb Style="{StaticResource ScrollBarThumb}" MinWidth="28" />
+                </Track.Thumb>
+                <Track.IncreaseRepeatButton>
+                    <RepeatButton Command="ScrollBar.PageRightCommand" Style="{StaticResource ScrollBarPageButton}" />
+                </Track.IncreaseRepeatButton>
+            </Track>
+        </Border>
+    </ControlTemplate>
+
+    <Style TargetType="ScrollBar">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="Background" Value="{StaticResource ScrollTrackBrush}" />
+        <Setter Property="Width" Value="14" />
+        <Setter Property="MinWidth" Value="14" />
+        <Setter Property="Height" Value="Auto" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Template" Value="{StaticResource VerticalScrollBarTemplate}" />
+        <Style.Triggers>
+            <Trigger Property="Orientation" Value="Horizontal">
+                <Setter Property="Width" Value="Auto" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="Height" Value="14" />
+                <Setter Property="MinHeight" Value="14" />
+                <Setter Property="Template" Value="{StaticResource HorizontalScrollBarTemplate}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- ============================================================ Tablo içi küçük denetimler -->
+
+    <!-- Sıkı onay kutusu: Fluent'in 32 px'lik kutusu satırları şişiriyordu. -->
+    <Style x:Key="TableCheckBox" TargetType="CheckBox">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="Padding" Value="6,0,0,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Grid Background="Transparent">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border x:Name="Box" Width="16" Height="16" Margin="0,2" CornerRadius="3" BorderThickness="1" BorderBrush="#8A8F98"
+                                Background="White" VerticalAlignment="Center" SnapsToDevicePixels="True">
+                            <Grid>
+                                <Path x:Name="Check" Data="M 2.5,7 L 5.5,10 L 11.5,3.5" Stroke="White" StrokeThickness="1.8"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Collapsed" />
+                                <Rectangle x:Name="Mixed" Width="8" Height="2" Fill="White" Visibility="Collapsed" />
+                            </Grid>
+                        </Border>
+                        <ContentPresenter x:Name="Content" Grid.Column="1" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"
+                                          RecognizesAccessKey="False" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="HasContent" Value="False">
+                            <Setter TargetName="Content" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource TableAccentBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Box" Property="Background" Value="{StaticResource TableAccentBrush}" />
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource TableAccentBrush}" />
+                            <Setter TargetName="Check" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="{x:Null}">
+                            <Setter TargetName="Box" Property="Background" Value="{StaticResource TableAccentBrush}" />
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource TableAccentBrush}" />
+                            <Setter TargetName="Mixed" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Başlıktaki filtre düğmesi ve arama/filtre şeridindeki küçük düğmeler: çerçevesiz, üzerine gelince zemin. -->
+    <Style x:Key="TableGlyphButton" TargetType="Button">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Foreground" Value="{StaticResource TableGlyphBrush}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="4,2" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="3" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="False" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#DAD7F5" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#C6C1EE" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Filtre açılır penceresindeki bir değer satırı (DataGridPlus.FilterOption). -->
+    <DataTemplate x:Key="TableFilterOptionTemplate">
+        <CheckBox IsChecked="{Binding IsChecked}" Style="{StaticResource TableCheckBox}" Margin="2,1">
+            <TextBlock>
+                <Run Text="{Binding Label, Mode=OneWay}" /><Run Text="{Binding CountText, Mode=OneWay}" Foreground="{StaticResource TableGlyphBrush}" />
+            </TextBlock>
+        </CheckBox>
+    </DataTemplate>
+
+    <!-- Filtre penceresindeki değer listesi: Fluent'in geniş boşluklu liste öğeleri yerine sıkı satırlar (sanallaştırma korunur). -->
+    <Style x:Key="TableFilterListItem" TargetType="ListBoxItem">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="Bd" Background="Transparent" Padding="2,0">
+                        <ContentPresenter />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource TableHoverRowBackground}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="TableFilterList" TargetType="ListBox">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="ItemContainerStyle" Value="{StaticResource TableFilterListItem}" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+        <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBox">
+                    <Border BorderBrush="{StaticResource TableBorderBrush}" BorderThickness="1" Background="White" CornerRadius="3" Padding="1">
+                        <ScrollViewer Focusable="False">
+                            <ItemsPresenter />
+                        </ScrollViewer>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Gruplama (başlık menüsü → "Bu sütuna göre grupla"): grup başlığı + satırlar. -->
+    <GroupStyle x:Key="TableGroupStyle">
+        <GroupStyle.ContainerStyle>
+            <Style TargetType="GroupItem">
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="GroupItem">
+                            <StackPanel>
+                                <Border Background="#EDEBFB" BorderBrush="{StaticResource TableBorderBrush}" BorderThickness="0,0,0,1" Padding="8,4">
+                                    <TextBlock FontWeight="SemiBold" Foreground="{StaticResource TableHeaderForeground}">
+                                        <Run Text="{Binding Name, Mode=OneWay, TargetNullValue=(boş)}" /><Run Text="  ·  " Foreground="{StaticResource TableGlyphBrush}" /><Run Text="{Binding ItemCount, Mode=OneWay}" Foreground="{StaticResource TableGlyphBrush}" /><Run Text=" satır" Foreground="{StaticResource TableGlyphBrush}" />
+                                    </TextBlock>
+                                </Border>
+                                <ItemsPresenter />
+                            </StackPanel>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </GroupStyle.ContainerStyle>
+    </GroupStyle>
+
+    <!-- ============================================================ Sütun başlığı -->
+
+    <!-- Sütun kenarı tutamağı: görünen ayraç çizgisinin iki yanında 5'er px (çizgi tam ortada). -->
+    <Style x:Key="TableHeaderGripper" TargetType="Thumb">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="Width" Value="5" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Cursor" Value="SizeWE" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Thumb">
+                    <Border Background="{TemplateBinding Background}" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="DataGridColumnHeader">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="Background" Value="{StaticResource TableHeaderBackground}" />
+        <Setter Property="Foreground" Value="{StaticResource TableHeaderForeground}" />
+        <Setter Property="BorderBrush" Value="{StaticResource TableBorderBrush}" />
+        <Setter Property="BorderThickness" Value="0,0,1,1" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Padding" Value="6,0" />
+        <Setter Property="MinHeight" Value="30" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="DataGridColumnHeader">
+                    <Grid>
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" SnapsToDevicePixels="True">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ContentPresenter Margin="{TemplateBinding Padding}" RecognizesAccessKey="False"
+                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+                                    <ContentPresenter.Resources>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                        </Style>
+                                    </ContentPresenter.Resources>
+                                </ContentPresenter>
+                                <!-- Sıralama oku -->
+                                <Path x:Name="SortArrow" Grid.Column="1" Data="M 0,5 L 4,0 L 8,5 Z" Fill="{StaticResource TableAccentBrush}"
+                                      Width="8" Height="5" Margin="0,0,5,0" VerticalAlignment="Center" Visibility="Collapsed"
+                                      RenderTransformOrigin="0.5,0.5" />
+                                <!-- Filtre düğmesi: imleç başlıktayken ya da sütunda filtre varken görünür. -->
+                                <Button x:Name="FilterButton" Grid.Column="2" Style="{StaticResource TableGlyphButton}" Margin="0,0,3,0" Padding="3"
+                                        VerticalAlignment="Center" Visibility="Collapsed" ToolTip="Bu sütunu filtrele"
+                                        Command="{x:Static b:DataGridPlus.ShowFilterCommand}"
+                                        CommandParameter="{Binding RelativeSource={RelativeSource TemplatedParent}}">
+                                    <Path x:Name="Funnel" Data="M 0,0 L 10,0 L 6,4.5 L 6,9 L 4,8 L 4,4.5 Z" Width="10" Height="9"
+                                          Fill="{StaticResource TableGlyphBrush}" />
+                                </Button>
+                            </Grid>
+                        </Border>
+                        <Thumb x:Name="PART_LeftHeaderGripper" HorizontalAlignment="Left" Style="{StaticResource TableHeaderGripper}" />
+                        <Thumb x:Name="PART_RightHeaderGripper" HorizontalAlignment="Right" Style="{StaticResource TableHeaderGripper}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource TableHeaderHoverBackground}" />
+                        </Trigger>
+                        <Trigger Property="SortDirection" Value="Ascending">
+                            <Setter TargetName="SortArrow" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="SortDirection" Value="Descending">
+                            <Setter TargetName="SortArrow" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="SortArrow" Property="RenderTransform">
+                                <Setter.Value>
+                                    <ScaleTransform ScaleY="-1" />
+                                </Setter.Value>
+                            </Setter>
+                        </Trigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
+                                <Condition Binding="{Binding Path=Column.(b:DataGridPlus.CanFilter), RelativeSource={RelativeSource Self}}" Value="True" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="FilterButton" Property="Visibility" Value="Visible" />
+                        </MultiDataTrigger>
+                        <DataTrigger Binding="{Binding Path=Column.(b:DataGridPlus.IsFiltered), RelativeSource={RelativeSource Self}}" Value="True">
+                            <Setter TargetName="FilterButton" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="FilterButton" Property="ToolTip" Value="Bu sütunda filtre var: değiştirmek için tıklayın" />
+                            <Setter TargetName="Funnel" Property="Fill" Value="{StaticResource TableAccentBrush}" />
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ============================================================ Hücre ve satır -->
+
+    <Style TargetType="DataGridCell">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="2,1" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="DataGridCell">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                        <ContentPresenter VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <!-- Seçim koyu mavi değil: hücrelerdeki renkli/gri bilgi metinleri okunur kalır. -->
+            <Trigger Property="IsSelected" Value="True">
+                <Setter Property="Background" Value="{StaticResource TableSelectionBackground}" />
+                <Setter Property="BorderBrush" Value="{StaticResource TableSelectionBackground}" />
+                <Setter Property="Foreground" Value="Black" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                <Setter Property="BorderBrush" Value="#7FA3D9" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style TargetType="DataGridRow">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Validation.ErrorTemplate" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="DataGridRow">
+                    <Border x:Name="DGR_Border" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" SnapsToDevicePixels="True">
+                        <SelectiveScrollingGrid>
+                            <SelectiveScrollingGrid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </SelectiveScrollingGrid.ColumnDefinitions>
+                            <SelectiveScrollingGrid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </SelectiveScrollingGrid.RowDefinitions>
+                            <DataGridCellsPresenter Grid.Column="1" ItemsPanel="{TemplateBinding ItemsPanel}"
+                                                    SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                            <DataGridDetailsPresenter Grid.Column="1" Grid.Row="1" Visibility="{TemplateBinding DetailsVisibility}"
+                                                      SelectiveScrollingGrid.SelectiveScrollingOrientation="{Binding AreRowDetailsFrozen, ConverterParameter={x:Static SelectiveScrollingOrientation.Vertical}, Converter={x:Static DataGrid.RowDetailsScrollingConverter}, RelativeSource={RelativeSource AncestorType={x:Type DataGrid}}}" />
+                            <DataGridRowHeader Grid.RowSpan="2" SelectiveScrollingGrid.SelectiveScrollingOrientation="Vertical"
+                                               Visibility="{Binding HeadersVisibility, ConverterParameter={x:Static DataGridHeadersVisibility.Row}, Converter={x:Static DataGrid.HeadersVisibilityConverter}, RelativeSource={RelativeSource AncestorType={x:Type DataGrid}}}" />
+                        </SelectiveScrollingGrid>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{StaticResource TableHoverRowBackground}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- ============================================================ Tablo -->
+
+    <Style TargetType="DataGrid">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="b:DataGridPlus.IsEnabled" Value="True" />
+        <Setter Property="Background" Value="White" />
+        <Setter Property="Foreground" Value="#1B1B1B" />
+        <Setter Property="BorderBrush" Value="{StaticResource TableBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="RowBackground" Value="White" />
+        <Setter Property="AlternatingRowBackground" Value="{StaticResource TableAlternateRowBackground}" />
+        <Setter Property="HeadersVisibility" Value="Column" />
+        <Setter Property="GridLinesVisibility" Value="Horizontal" />
+        <Setter Property="HorizontalGridLinesBrush" Value="{StaticResource TableLineBrush}" />
+        <Setter Property="VerticalGridLinesBrush" Value="{StaticResource TableLineBrush}" />
+        <Setter Property="MinRowHeight" Value="26" />
+        <Setter Property="CanUserResizeRows" Value="False" />
+        <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
+        <Setter Property="ScrollViewer.PanningMode" Value="Both" />
+        <Setter Property="VirtualizingPanel.IsVirtualizingWhenGrouping" Value="True" />
+        <Setter Property="Stylus.IsFlicksEnabled" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="DataGrid">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                        <DockPanel>
+                            <!-- Arama şeridi (Ctrl+F): yazılan metni herhangi bir sütununda içeren satırlar kalır. -->
+                            <Border DockPanel.Dock="Top" Background="{StaticResource TablePanelBackground}" BorderBrush="{StaticResource TableBorderBrush}"
+                                    BorderThickness="0,0,0,1" Padding="6,4"
+                                    Visibility="{Binding Path=(b:DataGridPlus.IsSearchVisible), RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource TableBoolToVisibility}}">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource TableGlyphButton}" Content="✕" Padding="6,2" Margin="4,0,0,0"
+                                            ToolTip="Aramayı kapat (Esc)" Command="{x:Static b:DataGridPlus.CloseSearchCommand}" />
+                                    <TextBlock Text="Ara" VerticalAlignment="Center" Margin="2,0,8,0" Foreground="{StaticResource TableGlyphBrush}" />
+                                    <TextBox x:Name="PART_SearchBox" MaxWidth="360" HorizontalAlignment="Left" MinWidth="220" Padding="6,2" MinHeight="0"
+                                             VerticalContentAlignment="Center" AutomationProperties.Name="Tabloda ara"
+                                             Text="{Binding Path=(b:DataGridPlus.SearchText), RelativeSource={RelativeSource TemplatedParent}, UpdateSourceTrigger=PropertyChanged}" />
+                                </DockPanel>
+                            </Border>
+
+                            <!-- Filtre şeridi: yalnızca filtre ya da arama etkinken görünür. -->
+                            <Border DockPanel.Dock="Bottom" Background="#FFF8E1" BorderBrush="{StaticResource TableBorderBrush}"
+                                    BorderThickness="0,1,0,0" Padding="8,2"
+                                    Visibility="{Binding Path=(b:DataGridPlus.HasActiveFilter), RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource TableBoolToVisibility}}">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource TableGlyphButton}" Content="Filtreleri kaldır" Padding="8,2"
+                                            Foreground="{StaticResource TableAccentBrush}" Command="{x:Static b:DataGridPlus.ClearFiltersCommand}" />
+                                    <Path Data="M 0,0 L 10,0 L 6,4.5 L 6,9 L 4,8 L 4,4.5 Z" Width="10" Height="9" Fill="{StaticResource TableAccentBrush}"
+                                          VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                               Text="{Binding Path=(b:DataGridPlus.StatusText), RelativeSource={RelativeSource TemplatedParent}}"
+                                               ToolTip="{Binding Path=(b:DataGridPlus.StatusText), RelativeSource={RelativeSource TemplatedParent}}" />
+                                </DockPanel>
+                            </Border>
+
+                            <ScrollViewer x:Name="DG_ScrollViewer" Focusable="False">
+                                <ScrollViewer.Template>
+                                    <ControlTemplate TargetType="ScrollViewer">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="*" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <!-- Başlık şeridi tablonun tam genişliğinde: sağda boş kalan yer de başlık zemini. -->
+                                            <Border Grid.ColumnSpan="3" Background="{StaticResource TableHeaderBackground}"
+                                                    BorderBrush="{StaticResource TableBorderBrush}" BorderThickness="0,0,0,1"
+                                                    Visibility="{Binding HeadersVisibility, ConverterParameter={x:Static DataGridHeadersVisibility.Column}, Converter={x:Static DataGrid.HeadersVisibilityConverter}, RelativeSource={RelativeSource AncestorType={x:Type DataGrid}}}" />
+                                            <DataGridColumnHeadersPresenter x:Name="PART_ColumnHeadersPresenter" Grid.Column="1"
+                                                                            Visibility="{Binding HeadersVisibility, ConverterParameter={x:Static DataGridHeadersVisibility.Column}, Converter={x:Static DataGrid.HeadersVisibilityConverter}, RelativeSource={RelativeSource AncestorType={x:Type DataGrid}}}" />
+                                            <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" Grid.Row="1" Grid.ColumnSpan="2"
+                                                                    CanContentScroll="{TemplateBinding CanContentScroll}" />
+                                            <ScrollBar x:Name="PART_VerticalScrollBar" Grid.Row="1" Grid.Column="2" Orientation="Vertical"
+                                                       Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}"
+                                                       Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                                       Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}" />
+                                            <Grid Grid.Row="2" Grid.Column="1">
+                                                <Grid.ColumnDefinitions>
+                                                    <!-- Sabitlenmiş sütunların altında çubuk yok: çubuk yalnızca kayan bölümü gösterir. -->
+                                                    <ColumnDefinition Width="{Binding NonFrozenColumnsViewportHorizontalOffset, RelativeSource={RelativeSource AncestorType={x:Type DataGrid}}}" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <ScrollBar x:Name="PART_HorizontalScrollBar" Grid.Column="1" Orientation="Horizontal"
+                                                           Maximum="{TemplateBinding ScrollableWidth}" ViewportSize="{TemplateBinding ViewportWidth}"
+                                                           Value="{Binding HorizontalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                                           Visibility="{TemplateBinding ComputedHorizontalScrollBarVisibility}" />
+                                            </Grid>
+                                        </Grid>
+                                    </ControlTemplate>
+                                </ScrollViewer.Template>
+                                <ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Resources>
+            <!-- Tablo içindeki bütün onay kutuları sıkı biçimde. -->
+            <Style TargetType="CheckBox" BasedOn="{StaticResource TableCheckBox}" />
+        </Style.Resources>
+        <Style.Triggers>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="IsGrouping" Value="True" />
+                    <Condition Property="VirtualizingPanel.IsVirtualizingWhenGrouping" Value="False" />
+                </MultiTrigger.Conditions>
+                <Setter Property="ScrollViewer.CanContentScroll" Value="False" />
+            </MultiTrigger>
+        </Style.Triggers>
+    </Style>
+</ResourceDictionary>

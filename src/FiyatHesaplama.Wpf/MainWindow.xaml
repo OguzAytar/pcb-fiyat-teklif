@@ -5,44 +5,187 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:FiyatHesaplama.ViewModels;assembly=FiyatHesaplama.ViewModels"
         mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:ShellViewModel}"
-        Title="PCB Fiyat ve Teklif" Icon="Assets/app.ico" Width="1400" Height="900" MinWidth="1000" MinHeight="600"
+        Title="PCB Fiyat ve Teklif" Icon="Assets/app.ico" Width="1480" Height="900" MinWidth="1100" MinHeight="600"
+        Background="{StaticResource PageBackground}"
         WindowStartupLocation="CenterScreen">
-    <DockPanel>
-        <!-- Kur eski uyarısı (bölüm 18) -->
-        <Border DockPanel.Dock="Top" Style="{StaticResource WarningBanner}" Margin="0" CornerRadius="0"
-                Visibility="{Binding RateWarning, Converter={StaticResource EmptyToCollapsed}}">
+    <Window.Resources>
+        <!-- Gezinme şeridi: sayfalar üç grupta. Grup, sayfanın türünden bulunur (NavGroupConverter). -->
+        <CollectionViewSource x:Key="NavPages" Source="{Binding Pages}">
+            <CollectionViewSource.GroupDescriptions>
+                <PropertyGroupDescription Converter="{StaticResource NavGroup}" />
+            </CollectionViewSource.GroupDescriptions>
+        </CollectionViewSource>
+
+        <!-- Bir gezinme öğesi: sayfanın simgesi ve adı. Seçili sayfa mor zeminli hap olarak görünür. -->
+        <Style x:Key="NavItem" TargetType="ListBoxItem">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="Foreground" Value="{StaticResource RailForeground}" />
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Bg" Height="38" Margin="12,1" CornerRadius="9" Background="Transparent"
+                                BorderThickness="1" BorderBrush="Transparent">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="40" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="Icon" Text="{Binding Converter={StaticResource Glyph}}" FontFamily="{StaticResource IconFont}" FontSize="16"
+                                           Foreground="{StaticResource RailMutedForeground}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <ContentPresenter Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,1" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{StaticResource RailHoverBrush}" />
+                                <Setter TargetName="Icon" Property="Foreground" Value="White" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="{StaticResource RailMutedForeground}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{StaticResource RailSelectedBrush}" />
+                                <Setter TargetName="Icon" Property="Foreground" Value="White" />
+                                <Setter Property="Foreground" Value="White" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Grup başlığı; adı boş olan grup (Genel Bakış) başlıksızdır. -->
+        <Style x:Key="NavGroupItem" TargetType="GroupItem">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="GroupItem">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Name}" Foreground="{StaticResource RailMutedForeground}" FontSize="11.5" Margin="24,16,0,6"
+                                       Visibility="{Binding Name, Converter={StaticResource EmptyToCollapsed}}" />
+                            <ItemsPresenter />
+                        </StackPanel>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Şeridin altındaki kur özeti: tıklanınca Genel Varsayımlar açılır. -->
+        <Style x:Key="RailRateButton" TargetType="Button">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="Transparent" BorderBrush="{StaticResource RailLineBrush}" BorderThickness="1"
+                                CornerRadius="8" Padding="14,10">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource RailHoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource RailMutedForeground}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="226" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Gezinme şeridi -->
+        <Border Background="{StaticResource RailBrush}">
             <DockPanel>
-                <Button DockPanel.Dock="Right" Content="Kuru güncelle…" Command="{Binding GoToRateSettingsCommand}" Padding="8,0" />
-                <TextBlock Text="{Binding RateWarning}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="20,20,16,14">
+                    <Image Source="Assets/app.ico" Width="30" Height="30" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
+                    <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="PCB Fiyat" FontFamily="{StaticResource DisplayFont}" FontSize="18" FontWeight="SemiBold" Foreground="White" />
+                        <TextBlock Text="ve Teklif" FontSize="12" Foreground="{StaticResource RailMutedForeground}" Margin="0,-2,0,0" />
+                    </StackPanel>
+                </StackPanel>
+
+                <Button DockPanel.Dock="Bottom" Style="{StaticResource RailRateButton}" Command="{Binding GoToRateSettingsCommand}" Margin="14,8,14,16"
+                        AutomationProperties.Name="USD/TRY kuru" ToolTip="Kuru güncellemek için Genel Varsayımlar'ı açar">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="eski" FontSize="11.5" FontWeight="SemiBold" Foreground="#F6B93B" VerticalAlignment="Center"
+                                       Visibility="{Binding IsRateStale, Converter={StaticResource BoolToVisibility}}" />
+                            <TextBlock Text="USD / TRY" FontSize="11.5" Foreground="{StaticResource RailMutedForeground}" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding RateText}" FontFamily="{StaticResource FigureFont}" FontSize="22" Foreground="White" Margin="0,2,0,0" />
+                        <TextBlock Text="{Binding RateDateText}" FontSize="11.5" Foreground="{StaticResource RailMutedForeground}" />
+                    </StackPanel>
+                </Button>
+
+                <ListBox ItemsSource="{Binding Source={StaticResource NavPages}}" SelectedItem="{Binding SelectedPage}"
+                         ItemContainerStyle="{StaticResource NavItem}" Background="Transparent" BorderThickness="0" Padding="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         AutomationProperties.Name="Sayfalar">
+                    <ListBox.Template>
+                        <ControlTemplate TargetType="ListBox">
+                            <ScrollViewer Focusable="False">
+                                <ItemsPresenter />
+                            </ScrollViewer>
+                        </ControlTemplate>
+                    </ListBox.Template>
+                    <ListBox.GroupStyle>
+                        <GroupStyle ContainerStyle="{StaticResource NavGroupItem}" />
+                    </ListBox.GroupStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
             </DockPanel>
         </Border>
 
-        <!-- Kayıt hatası (arka planda yazma başarısız olursa) -->
-        <Border DockPanel.Dock="Bottom" Background="{StaticResource ErrorBackground}" Padding="12,4"
-                Visibility="{Binding SaveError, Converter={StaticResource EmptyToCollapsed}}">
-            <DockPanel>
-                <Button DockPanel.Dock="Right" Content="Kapat" Command="{Binding DismissSaveErrorCommand}" Padding="8,0" />
-                <TextBlock Text="{Binding SaveError}" Foreground="{StaticResource ErrorBrush}" VerticalAlignment="Center" />
-            </DockPanel>
-        </Border>
+        <!-- Sayfa -->
+        <DockPanel Grid.Column="1">
+            <!-- Kur eski uyarısı (bölüm 18) -->
+            <Border DockPanel.Dock="Top" Style="{StaticResource WarningBanner}" Margin="0" CornerRadius="0" BorderThickness="0,0,0,1" Padding="24,6"
+                    Visibility="{Binding RateWarning, Converter={StaticResource EmptyToCollapsed}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Kuru güncelle…" Command="{Binding GoToRateSettingsCommand}" />
+                    <TextBlock Text="{Binding RateWarning}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                </DockPanel>
+            </Border>
 
-        <!-- Yapay zeka (MCP) veriyi değiştirdi: ekran yenilendi bilgisi -->
-        <Border DockPanel.Dock="Bottom" Background="{StaticResource SectionBackground}" Padding="12,4"
-                Visibility="{Binding ExternalChangeNotice, Converter={StaticResource EmptyToCollapsed}}">
-            <DockPanel>
-                <Button DockPanel.Dock="Right" Content="Kapat" Command="{Binding DismissExternalChangeNoticeCommand}" Padding="8,0" />
-                <TextBlock Text="{Binding ExternalChangeNotice}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                           ToolTip="{Binding ExternalChangeNotice}" />
-            </DockPanel>
-        </Border>
+            <!-- Kayıt hatası (arka planda yazma başarısız olursa) -->
+            <Border DockPanel.Dock="Bottom" Background="{StaticResource ErrorBackground}" Padding="24,6"
+                    Visibility="{Binding SaveError, Converter={StaticResource EmptyToCollapsed}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Kapat" Command="{Binding DismissSaveErrorCommand}" />
+                    <TextBlock Text="{Binding SaveError}" Foreground="{StaticResource ErrorBrush}" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
 
-        <!-- Sekmeler: içerik, seçili sayfanın ViewModel türüne göre PageTemplates.xaml'den gelir. -->
-        <TabControl ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage}" Padding="0">
-            <TabControl.ItemTemplate>
-                <DataTemplate>
-                    <TextBlock Text="{Binding Title}" Padding="6,2" />
-                </DataTemplate>
-            </TabControl.ItemTemplate>
-        </TabControl>
-    </DockPanel>
+            <!-- Yapay zeka (MCP) veriyi değiştirdi: ekran yenilendi bilgisi -->
+            <Border DockPanel.Dock="Bottom" Background="{StaticResource SectionBackground}" Padding="24,6"
+                    Visibility="{Binding ExternalChangeNotice, Converter={StaticResource EmptyToCollapsed}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Kapat" Command="{Binding DismissExternalChangeNoticeCommand}" />
+                    <TextBlock Text="{Binding ExternalChangeNotice}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                               ToolTip="{Binding ExternalChangeNotice}" />
+                </DockPanel>
+            </Border>
+
+            <!-- Sayfa başlığı: her ekranda aynı yerde. -->
+            <TextBlock DockPanel.Dock="Top" Text="{Binding SelectedPage.Title}" Style="{StaticResource PageTitle}" FontSize="24" Margin="24,16,24,2" />
+
+            <!-- İçerik, seçili sayfanın ViewModel türüne göre PageTemplates.xaml'den gelir. -->
+            <ContentControl Content="{Binding SelectedPage}" Focusable="False" Margin="12,0,12,4" />
+        </DockPanel>
+    </Grid>
 </Window>

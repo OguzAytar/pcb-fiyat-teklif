@@ -179,6 +179,12 @@ public sealed partial class RequirementsPageViewModel : PageViewModel
     [ObservableProperty] private string _excessAmountText = "";
     [ObservableProperty] private string _summaryText = "";
 
+    // Özet kutuları
+    [ObservableProperty] private int _lineCount;
+    [ObservableProperty] private int _coveredCount;
+    [ObservableProperty] private int _toBuyCount;
+    [ObservableProperty] private int _noCodeCount;
+
     /// <summary>Uyarılar (fiyatsız alım, kodu olmayan parça). Boşsa gösterilmez.</summary>
     [ObservableProperty] private string? _warning;
 
@@ -391,6 +397,9 @@ public sealed partial class RequirementsPageViewModel : PageViewModel
 
         var buying = r.Lines.Count(l => l.ToBuy > 0);
         SummaryText = $"{r.Lines.Count} parça · {r.Lines.Count(l => l.CoveredByStock)} stoktan karşılanıyor · {buying} alınacak";
+        LineCount = r.Lines.Count;
+        CoveredCount = r.Lines.Count(l => l.CoveredByStock);
+        ToBuyCount = buying;
         HasLines = r.Lines.Count > 0;
         HasPurchases = buying > 0;
         RebuildCartSuppliers();
@@ -430,6 +439,7 @@ public sealed partial class RequirementsPageViewModel : PageViewModel
 
         var warnings = new List<string>();
         if (r.UnpricedPurchaseCount > 0) warnings.Add($"{r.UnpricedPurchaseCount} alınacak parçanın fiyatı yok; tutar eksik.");
+        NoCodeCount = withoutCode;
         if (withoutCode > 0) warnings.Add($"{withoutCode} alınacak parçanın hiçbir tedarikçide kodu yok (Özdisan ya da diğer); hiçbir sepete girmez, ayrıca listelenir.");
         if (r.Unmatched.Count > 0) warnings.Add($"{r.Unmatched.Count} BOM satırının parça kaydı yok; ihtiyacı hesaplanamadı (aşağıda).");
         Warning = warnings.Count == 0 ? null : string.Join(" ", warnings);

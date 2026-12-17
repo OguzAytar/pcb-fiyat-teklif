@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Messaging;
 using FiyatHesaplama.Core.Formatting;
 using FiyatHesaplama.ViewModels.Bom;
 using FiyatHesaplama.ViewModels.Comparison;
+using FiyatHesaplama.ViewModels.Dashboard;
 using FiyatHesaplama.ViewModels.Import;
 using FiyatHesaplama.ViewModels.Inventory;
 using FiyatHesaplama.ViewModels.Infrastructure;
@@ -23,6 +24,7 @@ namespace FiyatHesaplama.ViewModels;
 public sealed partial class ShellViewModel : ObservableObject, IRecipient<NavigateMessage>
 {
     public ShellViewModel(
+        DashboardPageViewModel dashboard,
         ProductsPageViewModel products,
         ComparisonPageViewModel comparison,
         QuotesPageViewModel quotes,
@@ -40,8 +42,9 @@ public sealed partial class ShellViewModel : ObservableObject, IRecipient<Naviga
         IMessenger messenger,
         ExternalChangeWatcher externalChanges)
     {
-        Pages = [products, comparison, quotes, requirements, stock, bom, parts, assumptions, import, backups, ai];
-        _selectedPage = products;
+        Pages = [dashboard, products, comparison, quotes, requirements, stock, bom, parts, assumptions, import, backups, ai];
+        _selectedPage = dashboard;
+        dashboard.Activate();
         _workspace = workspace;
         _assumptionsPage = assumptions;
 
@@ -64,6 +67,13 @@ public sealed partial class ShellViewModel : ObservableObject, IRecipient<Naviga
     [ObservableProperty]
     private PageViewModel _selectedPage;
 
+    /// <summary>Genel Bakış yalnızca görünürken hesaplanır: açılınca tazelenir, kapanınca durur.</summary>
+    partial void OnSelectedPageChanged(PageViewModel? oldValue, PageViewModel newValue)
+    {
+        (oldValue as DashboardPageViewModel)?.Deactivate();
+        (newValue as DashboardPageViewModel)?.Activate();
+    }
+
     /// <summary>Son kayıt hatası (durum çubuğunda kırmızı). Bir sonraki başarılı işlemde silinmez; kullanıcı kapatır.</summary>
     [ObservableProperty]
     private string? _saveError;
@@ -85,10 +95,23 @@ public sealed partial class ShellViewModel : ObservableObject, IRecipient<Naviga
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void GoToRateSettings() => SelectedPage = _assumptionsPage;
 
+    /// <summary>Gezinme şeridinin altındaki kur özeti: güncel USD/TRY, tarihi ve eski olup olmadığı.</summary>
+    [ObservableProperty]
+    private string _rateText = "";
+
+    [ObservableProperty]
+    private string _rateDateText = "";
+
+    [ObservableProperty]
+    private bool _isRateStale;
+
     private void RefreshRateWarning()
     {
         var a = _workspace.Assumptions;
         var rate = TrFormat.Rate(a.UsdTry);
+        RateText = rate;
+        RateDateText = a.UsdTryDate is { } rateDate ? rateDate.ToString("dd.MM.yyyy", TrFormat.Culture) : "tarih bilinmiyor";
+        IsRateStale = _workspace.IsRateStale;
         RateWarning = !_workspace.IsRateStale ? null
             : a.UsdTryDate is { } d
                 ? $"USD/TRY kuru ({rate}) {_workspace.Today.DayNumber - d.DayNumber} gün önceki ({d.ToString("dd.MM.yyyy", TrFormat.Culture)}). Fiyatlar güncel olmayabilir."

@@ -75,6 +75,10 @@ public sealed partial class PartsPageViewModel : PageViewModel,
     }
 
     [ObservableProperty] private string _countText = "";
+    [ObservableProperty] private int _partCount;
+    [ObservableProperty] private int _stalePriceCount;
+    [ObservableProperty] private int _unusedCount;
+    [ObservableProperty] private int _exactCount;
     [ObservableProperty] private string? _warning;
 
     partial void OnSearchTextChanged(string value) => ApplyFilter();
@@ -217,6 +221,10 @@ public sealed partial class PartsPageViewModel : PageViewModel,
         var warnings = new List<string>();
         if (duplicates.Count > 0)
             warnings.Add($"Birden çok ana kayıt: {string.Join(", ", duplicates)}. BOM yalnızca ilkini kullanır; alternatifler panelinden birini 'Ana yap'ın.");
+        PartCount = AllParts.Count;
+        UnusedCount = AllParts.Count(p => p.IsUnused);
+        ExactCount = AllParts.Count(p => p.MatchType == PartMatchType.Exact);
+        StalePriceCount = _workspace.Parts.Count(_workspace.IsPriceStale);
         Warning = warnings.Count > 0 ? string.Join("\n", warnings) : null;
         UpdateCount();
         Alternatives.Refresh();        // kendi düzenlememizde de (ör. üretici değişti) panel tazelenir
