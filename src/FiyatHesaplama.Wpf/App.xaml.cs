@@ -59,6 +59,7 @@ public partial class App : Application
         DispatcherUnhandledException += OnUnhandledException;
         Behaviors.DataGridColumnSizing.Register();   // tüm tablolar: başlık sığsın, kenara çift tık = sığdır
         Behaviors.DataGridPlus.Register();           // tüm tablolar: filtre, arama, sütun menüsü, kalıcı düzen
+        Behaviors.HorizontalWheel.Register();        // dokunmatik yüzeyde yana kaydırma (WPF bu iletiyi işlemez)
 
         try
         {

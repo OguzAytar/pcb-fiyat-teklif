@@ -226,10 +226,13 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn>
+                        <!-- Düğme sütunu: başlıksız, sabit genişlikte, hep sonda. Başlık eklenirse tablonun kayıtlı düzeni sıfırlanır. -->
+                        <DataGridTemplateColumn Width="72" MinWidth="72" CanUserResize="False" CanUserReorder="False" CanUserSort="False">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate DataType="{x:Type vm:QuoteLineViewModel}">
-                                    <Button Content="Sil" Style="{StaticResource DangerButton}" Padding="8,1" MinHeight="24" Margin="2"
+                                    <Button Content="Sil" b:Ui.Glyph="&#xE74D;" ToolTip="Bu satırı tekliften çıkar"
+                                            AutomationProperties.Name="Satırı sil"
+                                            Style="{StaticResource DangerButton}" Padding="8,1" MinHeight="24" Margin="2" HorizontalAlignment="Left"
                                             Command="{Binding DataContext.RemoveLineCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                             CommandParameter="{Binding}"
                                             Visibility="{Binding IsReadOnly, Converter={StaticResource EmptyToCollapsed}, ConverterParameter=Invert}" />

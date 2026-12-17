@@ -231,7 +231,8 @@ public static partial class DataGridPlus
             Columns = [.. grid.Columns.Select(c => new ColumnLayout
             {
                 Key = ColumnKey(grid, c),
-                Width = c.Width.IsStar ? null : Math.Round(c.ActualWidth > 0 ? c.ActualWidth : c.Width.DisplayValue),
+                // Boyutlandırılamayan sütunun (düğme sütunu) genişliği kullanıcının değil XAML'in: kaydedilmez.
+                Width = c.Width.IsStar || !c.CanUserResize ? null : Math.Round(c.ActualWidth > 0 ? c.ActualWidth : c.Width.DisplayValue),
                 Index = c.DisplayIndex,
                 Visible = c.Visibility == Visibility.Visible,
             })],
@@ -254,7 +255,7 @@ public static partial class DataGridPlus
             if (column.DisplayIndex != i) column.DisplayIndex = i;
             if (layoutOf is null) continue;
             column.Visibility = layoutOf.Visible ? Visibility.Visible : Visibility.Collapsed;
-            if (layoutOf.Width is { } width and > 0 && !column.Width.IsStar) DataGridColumnSizing.SetWidth(column, width);
+            if (layoutOf.Width is { } width and > 0 && !column.Width.IsStar && column.CanUserResize) DataGridColumnSizing.SetWidth(column, width);
         }
         if (grid.Columns.All(c => c.Visibility != Visibility.Visible)) grid.Columns[0].Visibility = Visibility.Visible;
         if (layout.Frozen is { } frozen and >= 0 && frozen <= grid.Columns.Count) grid.FrozenColumnCount = frozen;

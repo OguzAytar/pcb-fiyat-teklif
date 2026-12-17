@@ -51,6 +51,13 @@ public static class DataGridColumnSizing
         if (sender is not DataGridColumnHeader { Column: { } column } header || HeaderMins.TryGetValue(column, out _)) return;
         var headerMin = MeasureHeader(header, column);
         HeaderMins.Add(column, new StrongBox<double>(headerMin));
+        if (!column.Width.IsAbsolute && !column.Width.IsStar)
+        {
+            // Auto / SizeToCells: genişliği hücreler belirler. Başlığa göre sabitlemek hücreyi keserdi
+            // (başlıksız "Sil" sütunu 20 px'e kilitleniyordu); yalnızca başlık okunur kalsın.
+            column.MinWidth = Math.Max(column.MinWidth, headerMin);
+            return;
+        }
         // Width.Value XAML'de yazılan genişliktir; sıkıştırma yalnızca görüntülenen değeri (DisplayValue) değiştirir.
         var intended = column.Width.IsAbsolute ? column.Width.Value : 0;
         Pin(column, Math.Max(headerMin, intended));
