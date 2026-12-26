@@ -71,6 +71,7 @@ Satış KDV hariç/dahil × Adet, İskontolu × Adet, Toplam_sipariş_maliyeti =
 ## BOM ↔ Parça eşleştirme
 - Kılıf = ayak izinin `_` ile ayrılmış **ilk iki parçası** (`C_0805_2012Metric → C_0805`, `SOIC-8_3.9x4.9mm_P1.27mm → SOIC-8_3.9x4.9mm`). Tek parça → tamamı. Boş → boş.
 - Anahtar = `Trim(Value) + "|" + Kılıf`. Büyük/küçük harf DUYARSIZ eşleşme (Excel MATCH gibi; PLC "10k" = "10K").
+- Bu anahtarla kayıt yoksa tam ayak izi adıyla (kütüphane adı atılmış) bir kez daha aranır: kılıfı ikiden çok parçalı kayıtlar (`P10|LED_Panel_320x160`) böyle bağlanır. İlk iki parça kuralı önceliklidir; onunla eşleşen satırlar değişmez.
 - Kayıt bulundu, fiyatı **ve** eşleşme türü dolu → satır türü = kaydın türü; aksi hâlde "Yok" (boş tür = Yok, Excel ile aynı).
 - Satır_KDVhariç = Adet × Birim_fiyat; KDV dahil = × (1 + KDV).
 - Renkler: Yok = kırmızı, Tahmini = sarı, Yaklaşık = turuncu. Parça kaydının "kullanım sayısı" otomatik hesaplanır.

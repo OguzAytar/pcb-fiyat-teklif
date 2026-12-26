@@ -203,12 +203,20 @@ public sealed class PartCatalog
     /// kullandığı parça → yerine geçen), sonra ürün onayı (<see cref="BomLine.SubstitutePartId"/>), sonra ana kayıt.
     /// Onay yalnızca seçilen parça hâlâ ana kaydın alternatifiyse geçerlidir: bağ kaldırılırsa, BOM satırının değeri
     /// değişirse ya da parça silinirse onay yok sayılır ve ana kayda dönülür (sessizce yanlış parça kullanılmaz).
+    /// Ana kayıt önce şartname kuralıyla (ayak izinin ilk iki parçası) aranır; kayıt yoksa tam ayak izi adıyla. Böylece
+    /// kılıfı ikiden çok parçalı kayıtlar da ("LED_Panel_320x160") bağlanır, kuralla eşleşen satırlar değişmez.
     /// </summary>
     public PartResolution Resolve(BomLine line, IReadOnlyDictionary<Guid, Guid>? quoteSubstitutions = null)
     {
         var package = PartKey.PackageFromFootprint(line.Footprint);
         var key = PartKey.Create(line.Value, package);
         var primary = Find(key);
+        if (primary is null)
+        {
+            var fullName = PartKey.FootprintName(line.Footprint);
+            var fullKey = PartKey.Create(line.Value, fullName);
+            if (Find(fullKey) is { } byFullName) (package, key, primary) = (fullName, fullKey, byFullName);
+        }
 
         var effective = primary;
         if (primary is not null && line.SubstitutePartId is { } id && AreAlternatives(primary.Id, id))

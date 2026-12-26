@@ -12,12 +12,18 @@ public static class PartKey
     /// </summary>
     public static string PackageFromFootprint(string? footprint)
     {
+        var name = FootprintName(footprint);
+        var parts = name.Split('_');
+        return parts.Length >= 2 ? parts[0] + "_" + parts[1] : name;
+    }
+
+    /// <summary>Kütüphane adı atılmış tam ayak izi: "Display:LED_Panel_320x160" → "LED_Panel_320x160". Boşsa boş.</summary>
+    public static string FootprintName(string? footprint)
+    {
         if (string.IsNullOrWhiteSpace(footprint)) return "";
         var name = footprint.Trim();
         var colon = name.LastIndexOf(':');
-        if (colon >= 0 && colon < name.Length - 1) name = name[(colon + 1)..];
-        var parts = name.Split('_');
-        return parts.Length >= 2 ? parts[0] + "_" + parts[1] : name;
+        return colon >= 0 && colon < name.Length - 1 ? name[(colon + 1)..] : name;
     }
 
     /// <summary>Anahtar = Trim(Value) + "|" + Kılıf. Karşılaştırma büyük/küçük harf duyarsızdır (Excel MATCH gibi).</summary>

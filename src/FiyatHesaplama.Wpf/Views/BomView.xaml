@@ -104,13 +104,26 @@
             </DockPanel>
         </Border>
 
-        <DataGrid ItemsSource="{Binding VisibleLines}" SelectedItem="{Binding SelectedLine}"
+        <DataGrid x:Name="LinesGrid" ItemsSource="{Binding VisibleLines}" SelectedItem="{Binding SelectedLine}"
                   AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
                   CanUserSortColumns="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal" FrozenColumnCount="4">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="No" Binding="{Binding Number}" Width="45" />
                 <DataGridTextColumn Header="Ref" Binding="{Binding Ref}" Width="140" />
-                <DataGridTextColumn Header="Value" Binding="{Binding Value}" Width="140" />
+                <!-- Value: yazarken parça veritabanından öneri; seçilen parça Value ve ayak izini doldurur (Satır ekle bu hücreyi açar). -->
+                <ctl:PartSuggestColumn x:Name="ValueColumn" Header="Value" Width="140" SortMemberPath="Value" ClipboardContentBinding="{Binding Value}">
+                    <ctl:PartSuggestColumn.CellTemplate>
+                        <DataTemplate DataType="{x:Type vm:BomLineViewModel}">
+                            <TextBlock Text="{Binding Value}" Margin="2,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        </DataTemplate>
+                    </ctl:PartSuggestColumn.CellTemplate>
+                    <ctl:PartSuggestColumn.CellEditingTemplate>
+                        <DataTemplate DataType="{x:Type vm:BomLineViewModel}">
+                            <ctl:PartSuggestBox Text="{Binding Value, UpdateSourceTrigger=Explicit}" PickCommand="{Binding UsePartCommand}"
+                                                Suggestions="{Binding DataContext.PartSuggestions, RelativeSource={RelativeSource AncestorType=DataGrid}}" />
+                        </DataTemplate>
+                    </ctl:PartSuggestColumn.CellEditingTemplate>
+                </ctl:PartSuggestColumn>
                 <DataGridTextColumn Header="Kartta adet" Binding="{Binding QuantityPerBoard}" Width="80" />
                 <DataGridTextColumn Header="Ayak izi" Binding="{Binding Footprint}" Width="220" />
                 <DataGridTextColumn Header="Kılıf" Binding="{Binding Package}" IsReadOnly="True" Width="110" />

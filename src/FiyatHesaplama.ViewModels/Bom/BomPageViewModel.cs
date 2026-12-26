@@ -90,6 +90,12 @@ public sealed partial class BomPageViewModel : PageViewModel, IRecipient<OpenBom
 
     private bool HasProduct() => SelectedProduct is not null;
 
+    /// <summary>
+    /// Yeni satır eklendi. View, satırın Value hücresini düzenlemeye açar; boş hücrede parça veritabanı listesi çıkar
+    /// (<see cref="PartSuggestions"/>), seçilen parça Value ve ayak izini doldurur.
+    /// </summary>
+    public event EventHandler<BomLineViewModel>? LineAdded;
+
     [RelayCommand(CanExecute = nameof(HasProduct))]
     private void AddLine()
     {
@@ -100,7 +106,19 @@ public sealed partial class BomPageViewModel : PageViewModel, IRecipient<OpenBom
         ApplyFilter();
         SaveLines();
         SelectedLine = line;
+        LineAdded?.Invoke(this, line);
     }
+
+    private IReadOnlyList<PartSuggestion>? _partSuggestions;
+
+    /// <summary>
+    /// Value hücresinde yazarken çıkan öneriler: parça veritabanının tüm kayıtları (marka alternatifleri dahil), maliyete
+    /// giren fiyatla. Parçalar ya da kur değişince yeniden kurulur; süzme View'da <see cref="PartSuggestion.Filter"/> ile.
+    /// </summary>
+    public IReadOnlyList<PartSuggestion> PartSuggestions => _partSuggestions ??=
+    [
+        .. _workspace.Catalog.Parts.Select(p => PartSuggestion.From(p, _workspace.Catalog.IsPrimaryOfKey(p))),
+    ];
 
     [RelayCommand(CanExecute = nameof(CanDeleteLine))]
     private void DeleteLine()
@@ -337,6 +355,12 @@ public sealed partial class BomPageViewModel : PageViewModel, IRecipient<OpenBom
 
     private void OnWorkspaceChanged(WorkspaceChangedEventArgs e)
     {
+        if ((e.Kind & (WorkspaceChangeKind.Parts | WorkspaceChangeKind.Assumptions)) != 0)
+        {
+            _partSuggestions = null;   // kur da fiyatı değiştirir (USD tedarikçi fiyatları)
+            OnPropertyChanged(nameof(PartSuggestions));
+        }
+
         if (e.Kind.HasFlag(WorkspaceChangeKind.ProductList) || e.Kind == WorkspaceChangeKind.All)
         {
             RebuildProductOptions();

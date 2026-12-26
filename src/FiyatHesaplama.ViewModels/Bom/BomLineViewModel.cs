@@ -142,6 +142,30 @@ public sealed partial class BomLineViewModel : ObservableObject
 
     public static string StatusName(PartMatchType status) => status.DisplayName();
 
+    /// <summary>
+    /// Önerilen parçayı satıra bağlar: Value kaydın değeri olur; ayak izinin kılıfı kayıtla uyuşmuyorsa (ya da boşsa)
+    /// ayak izi kaydın kılıfı olur. Marka alternatifi seçildiyse satır onu onaylı alternatif olarak kullanır.
+    /// Tek değişiklik olarak kaydedilir (alan alan ayrı kayıt ve yeniden hesap yapılmaz).
+    /// </summary>
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void UsePart(PartSuggestion? part)
+    {
+        if (part is null) return;
+        _isLoading = true;
+        try
+        {
+            Value = part.Value;
+            if (!string.Equals(PartKey.PackageFromFootprint(Footprint), part.Package, StringComparison.OrdinalIgnoreCase))
+                Footprint = part.Package;
+            SubstitutePartId = part.IsPrimary ? null : part.PartId;
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+        RaiseEdited();
+    }
+
     partial void OnNumberChanged(string value) => RaiseEdited();
     partial void OnRefChanged(string value) => RaiseEdited();
     partial void OnValueChanged(string value) => RaiseKeyEdited();

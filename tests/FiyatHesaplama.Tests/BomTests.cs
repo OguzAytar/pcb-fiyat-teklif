@@ -35,6 +35,38 @@ public class BomTests
         Assert.Equal(1, PartUsage.CountByKey([new FiyatHesaplama.Core.Domain.Product { Bom = [new BomLine { Value = "10k", Footprint = "R_0805_x" }] }])["10K|R_0805"]);
     }
 
+    /// <summary>Kılıfı ikiden çok parçalı kayda ("LED_Panel_320x160") ilk iki parça kuralı ulaşamaz; tam ayak izi adıyla bağlanır.</summary>
+    [Theory]
+    [InlineData("LED_Panel_320x160")]
+    [InlineData("led_panel_320X160")]
+    [InlineData("Display:LED_Panel_320x160")]
+    public void Eslesme_KilifiTamAyakIziOlanKayit(string footprint)
+    {
+        var part = new Part { Value = "P10", Package = "LED_Panel_320x160", UnitPrice = 309.95m };
+        var catalog = new PartCatalog([part]);
+        var line = new BomLine { Value = "P10", Footprint = footprint, QuantityPerBoard = 2 };
+
+        var r = BomMatcher.Match([line], catalog, 1, 0.2m);
+
+        Assert.Equal(PartMatchType.Exact, r.Lines[0].Status);
+        Assert.Equal("LED_Panel_320x160", r.Lines[0].Package, ignoreCase: true);
+        Assert.Equal(619.90m, r.Summary.PricedTotal);
+        Assert.Equal(1, PartUsage.CountByPart([new FiyatHesaplama.Core.Domain.Product { Bom = [line] }], catalog)[part.Id]);
+        // Başka ölçü aynı parça değildir: kısaltılmış kılıf üzerinden yanlış fiyat gelmesin.
+        Assert.Null(catalog.Resolve(line with { Footprint = "LED_Panel_160x160" }).Primary);
+    }
+
+    /// <summary>Şartname kuralı (ilk iki parça) önceliklidir: bugün eşleşen satır, tam adlı ikinci bir kayıt yüzünden fiyat değiştirmez.</summary>
+    [Fact]
+    public void Eslesme_IlkIkiParcaKuraliTamAyakIzindenOnce()
+    {
+        var standard = new Part { Value = "100nF", Package = "C_0805", UnitPrice = 1m };
+        var catalog = new PartCatalog([new Part { Value = "100nF", Package = "C_0805_2012Metric", UnitPrice = 9m }, standard]);
+        var resolved = catalog.Resolve(new BomLine { Value = "100nF", Footprint = "C_0805_2012Metric" });
+        Assert.Equal(standard.Id, resolved.Primary!.Id);
+        Assert.Equal("C_0805", resolved.Package);
+    }
+
     /// <summary>Excel: eşleşme türü boş olan parça fiyatlı olsa bile satır "Yok" sayılır ve toplama girmez.</summary>
     [Fact]
     public void EslesmeTuruBelirtilmemis_SatirYok()
