@@ -15,10 +15,10 @@ Gereksinim: Windows 10/11, 64 bit.
 
 ## Neler yapar
 
-- **Ürün maliyeti ve fiyatı**: PCB (USD → TRY), sabit giderler, kargo, montaj, test, malzeme (BOM) maliyetlerinden kâr marjıyla satış fiyatı. KDV hariç ve dahil.
+- **Ürün maliyeti ve fiyatı**: PCB (USD → TRY), sabit giderler, kargo, montaj, test, malzeme (BOM) maliyetlerinden kâr marjıyla satış fiyatı. KDV hariç ve dahil; nihai birim fiyat ve sipariş toplamının güncel kurla dolar karşılığı.
 - **İskonto**: yüzde, tutar ya da hedef fiyat. Hangi alana yazarsanız o sabitlenir.
 - **Marj analizi**: efektif marj, başabaş ve taban fiyat; adet–fiyat tablosu; A/B senaryo karşılaştırma (marj, kur, adet).
-- **BOM ve parça veritabanı**: KiCad CSV içe aktarma, kılıf/değer eşleştirme, eşleşmeyen satır uyarıları, revizyon karşılaştırma. Maliyetsiz satırlar (test noktası, montaj deliği, fiducial).
+- **BOM ve parça veritabanı**: KiCad CSV içe aktarma, kılıf/değer eşleştirme, satıra yazarken parça veritabanından öneri, eşleşmeyen satır uyarıları, revizyon karşılaştırma. Maliyetsiz satırlar (test noktası, montaj deliği, fiducial).
 - **Tedarikçi fiyatları**: her parçaya tedarikçi başına tarihli fiyat (TRY ya da USD); maliyette hangisinin kullanılacağı seçilir. Aynı parçanın farklı adlı kayıtları eş değer olarak birleştirilip gerekirse yeniden ayrılabilir.
 - **Alternatif parçalar**: aynı değer ve kılıfta birden çok marka (ana kayıt + alternatifler), elle bağlanan muadiller (ör. MAX3485ESA+ ↔ ST3485EB). Ürüne kalıcı ya da yalnızca bir teklife özel onay; teklif onayı müşteri fiyatını değiştirmez, stok ve satın almayı etkiler.
 - **Teklifler**: çok ürünlü sepet, satır ve sepet iskontosu, durum akışı (Taslak → Gönderildi → Onaylandı → Üretildi), gönderilince fiyatların dondurulması.
@@ -64,7 +64,7 @@ $env:FIYAT_EXCEL = "C:\yol\PCB_Fiyat_Hesaplama.xlsx"; dotnet test tests/FiyatHes
 Sürüm paketi (kurulum + taşınabilir zip; [Inno Setup 6](https://jrsoftware.org/isinfo.php) gerekir):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.2.0
+powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.3.0
 ```
 
 Proje yapısı: `Core` (hesap ve alan modeli, UI bağımsız) → `Data` (SQLite) ve `Interop` (Excel, PDF, CSV) → `ViewModels` (UI bağımsız) → `Composition` (ortak servis kayıtları) → `Wpf` (arayüz) ve `Mcp` (yapay zeka sunucusu, stdio). MCP planı: [`docs/MCP-PLAN.md`](docs/MCP-PLAN.md). Deneme için veritabanı yolu `FIYAT_DB` ortam değişkeniyle değiştirilebilir. Ayrıntılı şartname: [`prompt.md`](prompt.md).
