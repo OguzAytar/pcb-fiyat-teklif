@@ -1,8 +1,10 @@
 using FiyatHesaplama.Core.Bom;
+using FiyatHesaplama.Core.Formatting;
 using FiyatHesaplama.Core.Models;
 using FiyatHesaplama.Core.Pricing;
 using FiyatHesaplama.ViewModels.Shared;
 using FiyatHesaplama.ViewModels.Comparison;
+using FiyatHesaplama.ViewModels.Presentation;
 using FiyatHesaplama.ViewModels.Products;
 using FiyatHesaplama.ViewModels.Services;
 
@@ -167,6 +169,29 @@ public class ProductEditorTests
         using var editor = new ProductEditorViewModel(product, ws);
         ws.SavePart(part with { UnitPrice = 10m });
         Assert.Equal(20m, editor.Pricing!.Bom.Summary.PricedTotal);
+    }
+
+    /// <summary>Hesap kartının son bölümü: nihai fiyatın dolar karşılığı. Kur ya da iskonto değişince yenilenir.</summary>
+    [Fact]
+    public void HesapKarti_SondaDolarKarsiligi()
+    {
+        var (ws, _, product, _) = TestWorkspace.Create();
+        ws.UpdateAssumptions(ws.Assumptions with { UsdTry = 50m });
+        using var editor = new ProductEditorViewModel(product, ws);
+
+        ResultRow[] Usd() => [.. editor.Results.SkipWhile(r => r.Label != "Dolar karşılığı (USD)")];
+        Assert.Equal(["Dolar karşılığı (USD)", "USD/TRY kuru", "Birim fiyat (KDV hariç)", "Birim fiyat (KDV dahil)",
+            "Sipariş toplamı (KDV hariç)", "Sipariş toplamı (KDV dahil)"], Usd().Select(r => r.Label));
+        Assert.Equal("50,000", Usd()[1].Value);
+        Assert.Equal(TrFormat.Money(editor.Pricing!.Cost!.PriceInclVat / 50m), Usd()[3].Value);
+        Assert.All(Usd(), r => Assert.Null(r.Tag));
+
+        editor.Discount.DiscountedPrice.Text = "100";
+        Assert.Equal("2,00", Usd()[3].Value);
+        Assert.Equal("iskontolu", Usd()[3].Tag);
+
+        ws.UpdateAssumptions(ws.Assumptions with { UsdTry = 40m });
+        Assert.Equal("2,50", Usd()[3].Value);
     }
 }
 

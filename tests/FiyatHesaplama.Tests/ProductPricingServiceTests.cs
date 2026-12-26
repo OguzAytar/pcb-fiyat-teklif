@@ -42,12 +42,35 @@ public class ProductPricingServiceTests
         Assert.Equal(3000m * withBom.Quantity, withBom.DiscountedTotal);
     }
 
+    /// <summary>Dolar karşılığı nihai (iskontolu) fiyattan ve hesaptaki kurdan gelir.</summary>
+    [Fact]
+    public void DolarKarsiligi_IskontoluFiyatBoluKur()
+    {
+        var product = new Product { Inputs = KartOkuyucu, Discount = new DiscountSetting(DiscountMode.TargetPrice, 3000m) };
+        var usd = ProductPricingService.Price(product, new PartCatalog([]), Defaults with { UsdTry = 50m }).Usd!;
+
+        Assert.Equal(50m, usd.Rate);
+        Assert.Equal(60m, usd.UnitInclVat);                          // 3000 / 50
+        Assert.Equal(50m, usd.UnitExclVat);                          // 2500 / 50
+        Assert.Equal(60m * KartOkuyucu.Quantity, usd.OrderInclVat);
+        Assert.Equal(50m * KartOkuyucu.Quantity, usd.OrderExclVat);
+    }
+
+    /// <summary>İskonto yoksa KDV hariç birim fiyat, şartnamedeki Fiyat_KDVhariç_USD (Excel B40) ile aynıdır.</summary>
+    [Fact]
+    public void DolarKarsiligi_IskontoYoksa_ExcelDegeriyleAyni()
+    {
+        var p = ProductPricingService.Price(WithBom(20), Catalog, Defaults);
+        Assert.Equal(p.Cost!.PriceExclVatUsd, p.Usd!.UnitExclVat, precision: 10);
+    }
+
     [Fact]
     public void HataliGirdi_MaliyetNull_SorunlarRaporlanir()
     {
         var p = ProductPricingService.Price(WithBom(0), Catalog, Defaults);
         Assert.True(p.HasErrors);
         Assert.Null(p.Cost);
+        Assert.Null(p.Usd);
         Assert.Contains(p.Issues, i => i.Field == nameof(P10.Quantity));
     }
 

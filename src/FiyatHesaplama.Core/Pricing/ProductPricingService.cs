@@ -4,8 +4,23 @@ using FiyatHesaplama.Core.Models;
 
 namespace FiyatHesaplama.Core.Pricing;
 
+/// <summary>
+/// Nihai (iskonto sonrası) satış fiyatının dolar karşılığı = TRY / USDTRY. Yalnızca gösterimdir; TRY hesabını etkilemez.
+/// </summary>
+/// <param name="Rate">Çevrimde kullanılan USD/TRY kuru (Genel Varsayımlar, senaryoda senaryonun kuru).</param>
+public sealed record UsdPrices(decimal Rate, decimal UnitExclVat, decimal UnitInclVat, decimal OrderExclVat, decimal OrderInclVat)
+{
+    public static UsdPrices From(DiscountResult discount, MarginResult margin, int quantity, decimal usdTry)
+    {
+        var excl = margin.EffectivePriceExclVat / usdTry;
+        var incl = discount.DiscountedPrice / usdTry;
+        return new UsdPrices(usdTry, excl, incl, excl * quantity, incl * quantity);
+    }
+}
+
 /// <summary>Bir ürünün tam hesap sonucu: BOM, maliyet, iskonto ve marj.</summary>
 /// <param name="Cost">Girdilerde hata (Error) varsa null.</param>
+/// <param name="Usd">Nihai fiyatların dolar karşılığı; hesap yapılamıyorsa null.</param>
 public sealed record ProductPricing(
     Product Product,
     int Quantity,
@@ -13,7 +28,8 @@ public sealed record ProductPricing(
     IReadOnlyList<ValidationIssue> Issues,
     CostResult? Cost,
     DiscountResult? Discount,
-    MarginResult? Margin)
+    MarginResult? Margin,
+    UsdPrices? Usd = null)
 {
     public bool HasErrors => Cost is null;
 
@@ -54,6 +70,8 @@ public static class ProductPricingService
         var discount = DiscountCalculator.Calculate(cost.PriceInclVat, setting.Mode, setting.Value);
         var margin = MarginAnalysis.Analyze(cost.TotalCost, discount.DiscountedPrice, cost.Quantity, assumptions);
 
-        return new ProductPricing(product, quantity, bom, issues, cost, discount, margin);
+        var usd = UsdPrices.From(discount, margin, cost.Quantity, assumptions.UsdTry);   // kur > 0: Validate denetledi
+
+        return new ProductPricing(product, quantity, bom, issues, cost, discount, margin, usd);
     }
 }

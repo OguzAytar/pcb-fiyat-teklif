@@ -30,7 +30,7 @@ public sealed record RowDefinition(
 
 /// <summary>
 /// Hesap adımlarının TEK tanımı (prompt.md bölüm 6 gösterim sırası:
-/// girdiler → malzeme → kart başına maliyet → satış fiyatı → iskonto → sipariş toplamları).
+/// girdiler → malzeme → kart başına maliyet → satış fiyatı → iskonto → sipariş toplamları), sonda nihai fiyatın dolar karşılığı.
 /// Ürün ekranı ve karşılaştırma tablosu bu listeden üretilir.
 /// </summary>
 public static class PricingRows
@@ -41,6 +41,7 @@ public static class PricingRows
     public const string Sales = "Satış fiyatı";
     public const string Discount = "İskonto";
     public const string Totals = "Sipariş toplamları";
+    public const string Usd = "Dolar karşılığı (USD)";
 
     public static IReadOnlyList<RowDefinition> All { get; } =
     [
@@ -88,7 +89,16 @@ public static class PricingRows
         new(Totals, "Satış toplamı (KDV hariç)", "TRY/sipariş", p => p.Cost?.SalesTotalExclVat, Summable: true),
         new(Totals, "Satış toplamı (KDV dahil)", "TRY/sipariş", p => p.Cost?.SalesTotalInclVat, Summable: true, Emphasis: true),
         new(Totals, "İskontolu toplam (KDV dahil)", "TRY/sipariş", p => p.DiscountedTotal, Summable: true, Emphasis: true),
+
+        // Sonuç: iskonto sonrası fiyat, güncel kurla. Ara adımların dolar karşılığı bilerek yok.
+        new(Usd, "USD/TRY kuru", "TRY/USD", p => p.Usd?.Rate, ValueFormat.Rate),
+        new(Usd, "Birim fiyat (KDV hariç)", "USD/kart", p => p.Usd?.UnitExclVat, Tag: DiscountedTag),
+        new(Usd, "Birim fiyat (KDV dahil)", "USD/kart", p => p.Usd?.UnitInclVat, Emphasis: true, Tag: DiscountedTag),
+        new(Usd, "Sipariş toplamı (KDV hariç)", "USD/sipariş", p => p.Usd?.OrderExclVat, Summable: true, Tag: DiscountedTag),
+        new(Usd, "Sipariş toplamı (KDV dahil)", "USD/sipariş", p => p.Usd?.OrderInclVat, Summable: true, Emphasis: true, Tag: DiscountedTag),
     ];
+
+    private static string? DiscountedTag(ProductPricing p) => p.Discount is { Amount: not 0m } ? "iskontolu" : null;
 
     public static string Format(decimal? value, ValueFormat format) => value is not { } v ? "—" : format switch
     {
